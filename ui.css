@@ -662,3 +662,250 @@ input[type="range"] {
     font-size: 18px;
   }
 }
+[hidden] {
+  display: none !important;
+}
+:focus-visible,
+.search:focus-within {
+  outline: 2px solid #ffc198;
+  outline-offset: 2px;
+}
+.search input:focus {
+  outline: none;
+}
+.clear {
+  color: #ffa478;
+  min-height: 44px;
+}
+.legend {
+  padding: 5px;
+  gap: 2px;
+  bottom: 32px;
+}
+.legend button {
+  min-height: 50px;
+  border-radius: 9px;
+  padding: 5px 11px;
+  text-align: left;
+  gap: 7px;
+  line-height: 1.55;
+}
+.legend button[aria-pressed="true"] {
+  background: #324457;
+  box-shadow: inset 0 0 0 1px #98b2ca;
+}
+.legend small {
+  display: block;
+  color: #bbc9d8;
+  font-size: 12px;
+}
+.legend i {
+  width: 8px;
+  height: 26px;
+}
+.stats small,
+.live,
+.demo {
+  font-size: 12px;
+}
+.stats button,
+.item,
+.tabs button {
+  border-radius: 8px;
+}
+.item {
+  font-size: 13px;
+  min-height: 44px;
+}
+.live {
+  gap: 5px;
+}
+.live i {
+  box-shadow: 0 0 9px #41dca877;
+}
+.role,
+.wide,
+select,
+.search,
+.tools .icon {
+  min-height: 44px;
+}
+.tools .icon {
+  width: 44px;
+}
+.heading {
+  position: sticky;
+  top: -18px;
+  z-index: 1;
+  background: #101a28;
+  padding: 4px 0;
+}
+aside {
+  padding-top: 12px;
+}
+aside label[for] {
+  margin: 10px 0 0;
+}
+textarea {
+  padding: 12px;
+}
+.tools .icon:hover,
+.icon:hover,
+.legend button:hover {
+  background: #324457;
+}
+@media (min-width: 1051px) and (max-width: 1160px) {
+  .legend button {
+    padding: 4px 7px;
+  }
+}
+@media (max-width: 1050px) {
+  .legend {
+    font-size: 12px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2px;
+  }
+  .legend button {
+    justify-content: flex-start;
+    min-height: 44px;
+    padding: 3px 8px;
+  }
+  .live {
+    font-size: 11px;
+  }
+}
+@media (max-width: 750px) {
+  header {
+    height: 104px;
+    padding: 0 9px 48px;
+    gap: 5px;
+  }
+  header .icon,
+  header .role,
+  .reopen,
+  .icon,
+  .tabs button,
+  .layer,
+  nav button {
+    min-height: 44px;
+  }
+  header .role {
+    font-size: 13px;
+    gap: 6px;
+    padding: 0 9px;
+  }
+  header .bell {
+    width: 44px;
+  }
+  nav {
+    height: 48px;
+    gap: 8px;
+  }
+  nav button {
+    font-size: 13px;
+  }
+  main {
+    top: 104px;
+  }
+  .tools {
+    right: 7px;
+    gap: 9px;
+    top: 44%;
+  }
+  .tools .icon {
+    width: 44px;
+    height: 44px;
+  }
+  .tools .glass {
+    padding: 1px;
+  }
+  .tools button + button {
+    margin-top: 7px;
+  }
+  .legend {
+    max-width: calc(100vw - 14px);
+    width: 380px;
+    bottom: 30px;
+  }
+  .legend button {
+    font-size: 12px;
+    padding: 3px 5px;
+    gap: 6px;
+  }
+  aside {
+    width: min(380px, calc(100% - 70px));
+    max-height: calc(100% - 36px);
+    padding: 10px 13px 15px;
+  }
+  .heading {
+    top: -10px;
+    margin-bottom: 6px;
+  }
+  .search input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+  aside .tabs,
+  .row.layer {
+    gap: 8px;
+  }
+  aside .sub {
+    flex-wrap: wrap;
+  }
+  main:has(aside) .legend {
+    display: none;
+  }
+  .credit {
+    font-size: 10px;
+  }
+  .reopen {
+    background: #121c2c;
+    gap: 8px;
+  }
+}
+@media (max-width: 370px) {
+  header .role svg:first-child {
+    display: none;
+  }
+  .legend button,
+  .legend small {
+    font-size: 11px;
+  }
+  .stats small {
+    font-size: 10px;
+  }
+  .logo {
+    font-size: 16px;
+  }
+  .heading h2 {
+    font-size: 16px;
+  }
+  .role {
+    flex-shrink: 0;
+  }
+}
+@media (max-height: 650px) {
+  .tools {
+    top: 8px;
+    transform: none;
+    max-height: calc(100% - 147px);
+    overflow: auto;
+    scrollbar-width: none;
+  }
+  .heading {
+    top: -12px;
+  }
+  .legend {
+    bottom: 25px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

@@ -80,6 +80,7 @@ function Tabs({ list, value, set }) {
       {list.map((v, i) => (
         <button
           key={i}
+          aria-pressed={value === i}
           className={value === i ? "on" : ""}
           onClick={() => set(i)}
         >
@@ -112,7 +113,17 @@ function Chart({ h }) {
   return (
     <>
       <Tabs list={["Сутки", "Неделя", "Месяц"]} value={k} set={K} />
-      <svg viewBox="0 0 310 94" className="chart">
+      <svg
+        viewBox="0 0 310 94"
+        className="chart"
+        role="img"
+        aria-label={
+          "Динамика температуры, минимум " +
+          fmt(Math.min(...data)) +
+          ", максимум " +
+          fmt(Math.max(...data))
+        }
+      >
         {[max, (max + min) / 2, min].map((v, i) => (
           <g key={i}>
             <path d={"M0 " + (6 + i * 38) + "h273"} stroke="#344457" />
@@ -132,6 +143,35 @@ function Chart({ h }) {
   );
 }
 function App() {
+  const [level, setLevel] = use(-1);
+  const [lookup, findAddress] = use(false);
+
+  const search = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (lookup) {
+      search.current?.focus();
+      findAddress(false);
+    }
+  }, [lookup]);
+  useEffect(() => {
+    function keydown(e) {
+      if (e.key === "Escape") {
+        if (role) R(false);
+        else if (q) Q("");
+        else if (level >= 0) setLevel(-1);
+        else V(false);
+      }
+    }
+    function outside(e) {
+      if (!e.target.closest(".popup,.role")) R(false);
+    }
+    document.addEventListener("keydown", keydown);
+    document.addEventListener("pointerdown", outside);
+    return () => {
+      document.removeEventListener("keydown", keydown);
+      document.removeEventListener("pointerdown", outside);
+    };
+  });
   let [state, S] = use<any>(init),
     [tab, T] = use("Карта"),
     [op, O] = use(!location.search.includes("resident")),
@@ -215,6 +255,7 @@ function App() {
   let rate = sim && !sim.fix ? Math.max(0, depth - drop(sim, now - 1700)) : 0;
   let prediction = avg(declining.map((a) => a.t - rate));
   let unread = alerts.filter((a) => !state.ack.includes(a.key));
+  const filtered = level >= 0 && tab === "Карта" && !q;
   async function commit(change, notice = "") {
     try {
       let fresh;
@@ -257,6 +298,7 @@ function App() {
   }, [msg]);
   useEffect(() => {
     view.current.update({
+      level: filtered ? level : -1,
       homes,
       sel: admin ? 0 : sel,
       day,
@@ -269,6 +311,8 @@ function App() {
   }, [
     state,
     depth,
+    level,
+    filtered,
     sel,
     day,
     show,
@@ -295,6 +339,7 @@ function App() {
       J(-1);
       P(0);
     }
+    setLevel(-1);
     T(t);
     V(true);
     R(false);
@@ -449,7 +494,12 @@ function App() {
   );
   function toggle(I, title, v, fn) {
     return (
-      <button className="row layer" onClick={() => fn(!v)}>
+      <button
+        className="row layer"
+        role="switch"
+        aria-checked={v}
+        onClick={() => fn(!v)}
+      >
         <I />
         {title}
         <i className={v ? "tog yes" : "tog"} />
@@ -520,13 +570,14 @@ function App() {
         </div>
         <button
           className="icon bell"
+          aria-label={"Оповещения, непрочитанных " + unread.length}
           title="Оповещения"
           onClick={() => panel("Оповещения")}
         >
           <Bell />
           {unread.length > 0 && <b />}
         </button>
-        <button className="role" onClick={() => R(!role)}>
+        <button className="role" aria-expanded={role} onClick={() => R(!role)}>
           {op ? <HardHat /> : <UserRound />}
           {op ? "Диспетчер" : "Житель"}
           <ChevronDown size={15} />
@@ -549,7 +600,10 @@ function App() {
           {labels &&
             !admin &&
             homes
-              .filter((a) => !sel || a.id === sel)
+              .filter(
+                (a) =>
+                  (!sel || a.id === sel) && (!filtered || a.band === level),
+              )
               .sort(
                 (a, b) =>
                   Number(!!b.loss) - Number(!!a.loss) ||
@@ -558,7 +612,8 @@ function App() {
               .map((a) => (
                 <button
                   key={a.id}
-                  title={a.n}
+                  title={a.n + " · " + names[a.band]}
+                  aria-label={a.n + " " + names[a.band] + " " + fmt(a.t)}
                   data-x={a.x}
                   data-y={a.y}
                   data-z={a.l * 3.2 + 2}
@@ -593,9 +648,18 @@ function App() {
             ))}
         </div>
         {!open && (
-          <button className="glass reopen" onClick={() => V(true)}>
-            <Menu />
-            {tab === "Карта" ? "Нерюнгри" : tab}
+          <button
+            className="glass reopen"
+            onClick={() => {
+              V(true);
+              if (tab === "Карта") {
+                setLevel(-1);
+                findAddress(true);
+              }
+            }}
+          >
+            {tab === "Карта" ? <Search /> : <Menu />}
+            {tab === "Карта" ? "Найти дом" : tab}
           </button>
         )}
         {open && (
@@ -626,16 +690,56 @@ function App() {
                 <div className="search">
                   <Search />
                   <input
+                    aria-label="Поиск по адресу"
+                    ref={search}
                     placeholder="Поиск по адресу"
                     value={q}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && found[0]) focus(found[0]);
                     }}
-                    onChange={(e) => Q(e.target.value)}
+                    onChange={(e) => {
+                      setLevel(-1);
+                      Q(e.target.value);
+                    }}
                   />
                   {q && <Icon I={X} title="Очистить" click={() => Q("")} />}
                 </div>
-                {q ? (
+                {filtered ? (
+                  <>
+                    <div className="row sub">
+                      <h3>
+                        {names[level]} ·{" "}
+                        {homes.filter((a) => a.band === level).length}
+                      </h3>
+                      <button className="clear" onClick={() => setLevel(-1)}>
+                        Все дома
+                      </button>
+                    </div>
+                    <small>
+                      {entr ? "Подъезды" : "Квартиры"} ·{" "}
+                      {level === 5 ? "Нет показаний" : "Средняя температура"}
+                    </small>
+                    {homes
+                      .filter((a) => a.band === level)
+                      .sort((a, b) => a.t - b.t)
+                      .map((a) => (
+                        <button
+                          key={a.id}
+                          className="row item"
+                          onClick={() => focus(a)}
+                        >
+                          {addr(a.n)}
+                          <strong style={{ color: colors[a.band] }}>
+                            {fmt(a.t)}
+                          </strong>
+                          <ChevronRight />
+                        </button>
+                      ))}
+                    {!homes.some((a) => a.band === level) && (
+                      <p>Нет домов в этом диапазоне.</p>
+                    )}
+                  </>
+                ) : q ? (
                   <div>
                     {found.map((a) => (
                       <button
@@ -658,7 +762,14 @@ function App() {
                     <div className="row sub">
                       <h3>Мониторинг</h3>
                       <span className="live">
-                        <i /> {loaded ? "В сети" : "Загрузка"}
+                        <i />{" "}
+                        {loaded
+                          ? db.sensors.length -
+                            bad.length +
+                            " из " +
+                            db.sensors.length +
+                            " в сети"
+                          : "Загрузка"}
                       </span>
                     </div>
                     <Tabs
@@ -702,7 +813,7 @@ function App() {
                     </div>
                     <hr />
                     <h3>Слои карты</h3>
-                    {toggle(Thermometer, "Температуры", labels, L)}
+                    {toggle(Thermometer, "Метки температуры", labels, L)}
                     {toggle(Network, "Теплотрассы", show, (v) => {
                       W(v);
                       if (!v) U(false);
@@ -711,6 +822,21 @@ function App() {
                       U(v);
                       if (v) W(true);
                     })}
+                    {!op && (
+                      <>
+                        <hr />
+                        <button
+                          className="wide primary"
+                          onClick={() => {
+                            A(0);
+                            panel("Обращение");
+                          }}
+                        >
+                          <ClipboardList />
+                          Сообщить о проблеме
+                        </button>
+                      </>
+                    )}
                     {op && (
                       <>
                         <hr />
@@ -733,7 +859,7 @@ function App() {
               </>
             )}
             {active && !admin && (
-              <div className="alert">
+              <div className="alert" role="status">
                 <h3>
                   {sim.fix
                     ? "Восстановление"
@@ -792,7 +918,11 @@ function App() {
                   <>
                     <Cut h={h} floor={floor} select={F} />
                     <small>Условная планировка · выберите этаж</small>
-                    <select value={floor} onChange={(e) => F(+e.target.value)}>
+                    <select
+                      aria-label="Выберите этаж"
+                      value={floor}
+                      onChange={(e) => F(+e.target.value)}
+                    >
                       {Array.from({ length: h.l }, (_, i) => (
                         <option key={i} value={i + 1}>
                           Этаж {i + 1}
@@ -831,10 +961,20 @@ function App() {
             )}
             {tab === "Обращение" && (
               <>
-                <select value={sel} onChange={(e) => A(+e.target.value)}>
+                <label htmlFor="address">Адрес дома</label>
+                <select
+                  id="address"
+                  value={sel}
+                  onChange={(e) => A(+e.target.value)}
+                >
+                  <option value={0} disabled>
+                    Выберите дом
+                  </option>
                   {options}
                 </select>
+                <label htmlFor="message">Описание проблемы</label>
                 <textarea
+                  id="message"
                   value={text}
                   placeholder="Что произошло?"
                   maxLength={500}
@@ -842,7 +982,7 @@ function App() {
                 />
                 <button
                   className="wide primary"
-                  disabled={!text.trim()}
+                  disabled={!sel || !text.trim()}
                   onClick={() => ticket()}
                 >
                   Отправить
@@ -854,7 +994,7 @@ function App() {
                 <button
                   className="wide"
                   onClick={() => {
-                    A(homes[0].id);
+                    A(0);
                     panel("Обращение");
                   }}
                 >
@@ -877,6 +1017,7 @@ function App() {
                     <p>{t.note}</p>
                     {op ? (
                       <select
+                        aria-label="Статус заявки"
                         value={t.status}
                         onChange={(e) => {
                           let status = Number(e.target.value);
@@ -978,6 +1119,7 @@ function App() {
                   <>
                     <p>Выберите трубу или дом на карте.</p>
                     <select
+                      aria-label="Участок сети"
                       value={p.id}
                       onChange={(e) => {
                         let id = +e.target.value;
@@ -1074,6 +1216,7 @@ function App() {
                   <>
                     <p>Выберите дом для обслуживания</p>
                     <select
+                      aria-label="Дом"
                       value={sel}
                       onChange={(e) => {
                         let id = +e.target.value;
@@ -1084,7 +1227,11 @@ function App() {
                     >
                       {options}
                     </select>
-                    <select value={sensor} onChange={(e) => G(e.target.value)}>
+                    <select
+                      aria-label="Датчик"
+                      value={sensor}
+                      onChange={(e) => G(e.target.value)}
+                    >
                       <option value="">Выберите датчик</option>
                       {h.sensors.map((a, i) => (
                         <option key={a.id} value={a.id}>
@@ -1307,30 +1454,43 @@ function App() {
             <Icon I={Info} title="О проекте" click={() => panel("О проекте")} />
           </div>
         </div>
-        <div className="legend glass">
+        <div
+          className="legend glass"
+          aria-label="Фильтр домов по температуре"
+          hidden={admin}
+        >
           {[4, 3, 2, 1, 0, 5].map((i, j) => (
-            <div key={i}>
+            <button
+              key={i}
+              aria-pressed={filtered && level === i}
+              onClick={() => {
+                let clear = filtered && level === i;
+                if (panel("Карта") && !clear) {
+                  setLevel(i);
+                  let first = homes.find((a) => a.band === i);
+                  if (first) view.current.go(first, 16.9);
+                }
+              }}
+            >
               <i style={{ background: colors[i] }} />
-              {
-                (entr
-                  ? [
-                      "<14°",
-                      "14–<16°",
-                      "16–18°",
-                      ">18–20°",
-                      ">20°",
-                      "Нет данных",
-                    ]
-                  : [
-                      "<20°",
-                      "20–<21°",
-                      "21–23°",
-                      ">23–24°",
-                      ">24°",
-                      "Нет данных",
-                    ])[j]
-              }
-            </div>
+              <span>
+                {names[i]}
+                <small>
+                  {
+                    (entr
+                      ? ["<14°", "14–15,9°", "16–18°", "18,1–20°", ">20°", "—"]
+                      : [
+                          "<20°",
+                          "20–20,9°",
+                          "21–23°",
+                          "23,1–24°",
+                          ">24°",
+                          "—",
+                        ])[j]
+                  }
+                </small>
+              </span>
+            </button>
           ))}
         </div>
         <div className="credit">
@@ -1339,10 +1499,13 @@ function App() {
             © OpenStreetMap
           </a>
         </div>
-        {msg && <div className="glass toast">{msg}</div>}
+        {msg && (
+          <div role="status" className="glass toast">
+            {msg}
+          </div>
+        )}
       </main>
     </>
   );
 }
 createRoot(document.getElementById("app")).render(<App />);
-

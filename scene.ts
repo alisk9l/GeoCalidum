@@ -204,11 +204,15 @@ gl_FragColor=vec4(col,1.);
     mesh,
     obj,
     paint(s) {
+      let selected = new Set(
+        s.homes.filter((a) => a.band === s.level).map((a) => a.id),
+      );
       let palette = new Map(s.homes.map((h) => [h.id, colors[h.band]]));
       for (let { h, start, end } of ranges) {
         let c = new T.Color(
           (palette.get(h.id) as string) || (s.day ? "#879bad" : "#53667e"),
         );
+        if (s.level >= 0 && !selected.has(h.id)) c.multiplyScalar(0.16);
         if (s.sel && h.id !== s.sel) c.multiplyScalar(0.48);
         if (s.under && h.id !== s.sel) c.multiplyScalar(0.4);
         for (let j = start; j < end; j++)
@@ -399,7 +403,7 @@ export function dispose(root) {
 export function atlas(container, labels, choose) {
   const initial = {
     center: ll([28, 60]),
-    zoom: Math.min(17.35, 16.9 + Math.log2(innerWidth / 1200)),
+    zoom: Math.min(17.35, Math.max(16.35, 16.9 + Math.log2(innerWidth / 1200))),
     pitch: 53,
     bearing: -24,
   };
@@ -436,6 +440,12 @@ export function atlas(container, labels, choose) {
   }
   function place() {
     if (!s) return;
+    const rect = container.getBoundingClientRect();
+    const covers = Array.from(
+      container.parentElement.querySelectorAll(
+        "aside,.legend:not([hidden]),.tools,.reopen",
+      ),
+    ).map((e: Element) => e.getBoundingClientRect());
     let used = [],
       w = container.clientWidth,
       height = container.clientHeight;
@@ -447,6 +457,13 @@ export function atlas(container, labels, choose) {
         u < w - 42 &&
         v > 40 &&
         v < height - 40 &&
+        !covers.some(
+          (r) =>
+            u + rect.left > r.left - 31 &&
+            u + rect.left < r.right + 31 &&
+            v + rect.top > r.top &&
+            v + rect.top < r.bottom + 40,
+        ) &&
         !used.some(([a, b]) => Math.abs(a - u) < 105 && Math.abs(v - b) < 70);
       if (visible) used.push([u, v]);
       el.style.display = visible ? "" : "none";
@@ -488,7 +505,7 @@ export function atlas(container, labels, choose) {
       camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
       renderer.resetState();
       renderer.clearDepth();
-      pipes?.run(performance.now());
+      pipes?.run(reduce.matches ? 0 : performance.now());
       if (!s.under) {
         renderer.render(scene, camera);
       } else {
@@ -504,8 +521,15 @@ export function atlas(container, labels, choose) {
     },
   };
   map.on("load", () => map.addLayer(layer as any));
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   let timer = setInterval(() => {
-    if (ready && s?.show && !document.hidden && !map.isMoving())
+    if (
+      ready &&
+      !reduce.matches &&
+      s?.show &&
+      !document.hidden &&
+      !map.isMoving()
+    )
       map.triggerRepaint();
   }, 65);
   map.on("click", (e) => {
