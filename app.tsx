@@ -127,14 +127,14 @@ function Chart({ h }) {
       >
         {[max, (max + min) / 2, min].map((v, i) => (
           <g key={i}>
-            <path d={"M0 " + (6 + i * 38) + "h273"} stroke="#344457" />
-            <text x="278" y={11 + i * 38} fill="#abbccd" fontSize="10">
+            <path d={"M0 " + (6 + i * 38) + "h273"} stroke="#494949" />
+            <text x="278" y={11 + i * 38} fill="#c6c6c6" fontSize="10">
               {fmt(v)}
             </text>
           </g>
         ))}
-        <polygon points={"0,90 " + line + " 273,90"} fill="#39d9ad22" />
-        <polyline fill="none" stroke="#44dfb5" strokeWidth="2" points={line} />
+        <polygon points={"0,90 " + line + " 273,90"} fill="#ffffff14" />
+        <polyline fill="none" stroke="#eeeeee" strokeWidth="2" points={line} />
       </svg>
       <small className="row">
         {["24 ч назад", "7 дней назад", "30 дней назад"][k]}
@@ -309,6 +309,7 @@ function App() {
     depth,
     level,
     filtered,
+    q,
     sel,
     day,
     show,
@@ -547,6 +548,7 @@ function App() {
         <div ref={container} className="map" />
         <div className="shade" />
         <div ref={label} className="labels">
+          <canvas aria-hidden="true" />
           {labels &&
             !admin &&
             homes
@@ -568,17 +570,12 @@ function App() {
                   data-y={a.y}
                   data-z={a.l * 3.2 + 2}
                   onClick={() => focus(a)}
-                  style={{ color: colors[a.band] }}
+                  style={{ color: a.band === 0 ? "#ffa15d" : colors[a.band] }}
                 >
+                  <b>{a.n.split(" ").at(-1)}</b>
                   {fmt(a.t)}
                 </button>
               ))}
-          {!admin &&
-            [-232, 72, 365].map((x) => (
-              <span key={x} data-x={x} data-y={55} data-z={0}>
-                пр-т Дружбы Народов
-              </span>
-            ))}
         </div>
         {!open && (
           <button
@@ -661,9 +658,7 @@ function App() {
                           onClick={() => focus(a)}
                         >
                           {addr(a.n)}
-                          <strong style={{ color: colors[a.band] }}>
-                            {fmt(a.t)}
-                          </strong>
+                          <strong>{fmt(a.t)}</strong>
                           <ChevronRight />
                         </button>
                       ))}
@@ -680,9 +675,7 @@ function App() {
                         onClick={() => focus(a)}
                       >
                         {addr(a.n)}
-                        <strong style={{ color: colors[a.band] }}>
-                          {fmt(a.t)}
-                        </strong>
+                        <strong>{fmt(a.t)}</strong>
                       </button>
                     ))}
                     {!found.length && (
@@ -730,17 +723,6 @@ function App() {
                           <strong>{n}</strong>
                           <small>{t}</small>
                         </button>
-                      ))}
-                    </div>
-                    <div className="bar">
-                      {[4, 3, 2, 1, 0, 5].map((i) => (
-                        <i
-                          key={i}
-                          style={{
-                            flex: homes.filter((a) => a.band === i).length,
-                            background: colors[i],
-                          }}
-                        />
                       ))}
                     </div>
                     <hr />
@@ -836,7 +818,7 @@ function App() {
                 <Tabs list={["Квартиры", "Подъезды"]} value={entr} set={E} />
                 <div className="row sub">
                   <h3>Средняя температура</h3>
-                  <strong style={{ color: colors[h.band] }}>
+                  <strong>
                     {fmt(h.t)}
                     {Number.isFinite(h.t) && "C"}
                   </strong>
@@ -871,9 +853,7 @@ function App() {
                       .map((a) => (
                         <div key={a.id} className="row item">
                           {a.floor} эт. · {a.e ? "Подъезд" : "Квартира"}
-                          <b style={{ color: colors[band(a.v, a.e)] }}>
-                            {a.off ? "Нет связи" : fmt(a.v)}
-                          </b>
+                          <b>{a.off ? "Нет связи" : fmt(a.v)}</b>
                         </div>
                       ))}
                   </details>
@@ -982,7 +962,6 @@ function App() {
                 <Tabs list={["Квартиры", "Подъезды"]} value={entr} set={E} />
                 {names.map((n, i) => (
                   <div className="row item" key={i}>
-                    <i className="dot" style={{ background: colors[i] }} />
                     {n}
                     <b>{homes.filter((a) => a.band === i).length}</b>
                   </div>
@@ -1003,7 +982,7 @@ function App() {
                       onClick={() => focus(a)}
                     >
                       {addr(a.n)}
-                      <b style={{ color: colors[a.band] }}>{fmt(a.t)}</b>
+                      <b>{fmt(a.t)}</b>
                     </button>
                   ))}
               </>
@@ -1209,9 +1188,9 @@ function App() {
                   продолжает изменение за последний модельный час.
                 </p>
                 <p>
-                  Подача показана красным, обратная линия синим. Выбранный путь
-                  выделяется жёлтым. Для осмотра труб приблизьте карту. Правая
-                  кнопка мыши поворачивает и наклоняет вид.
+                  Тонкая линия обозначает теплотрассу. Выбранный маршрут выделен
+                  бирюзовым, участок для проверки — фиолетовым. Правая кнопка
+                  мыши поворачивает и наклоняет вид.
                 </p>
                 <p>
                   ГОСТ 30494-2011, таблица 1. Холодный период. Жилые комнаты в

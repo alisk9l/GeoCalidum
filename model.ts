@@ -3,7 +3,7 @@ export const H = city.b.filter((h) => h.a),
   house = (id: number) => H.find((h) => h.id === id);
 export const colors = [
     "#ff564b",
-    "#ff943e",
+    "#ece1c3",
     "#32d5a0",
     "#ffda54",
     "#469fff",

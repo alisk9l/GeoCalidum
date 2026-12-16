@@ -1,3 +1,6 @@
+import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
+import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
+import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import * as T from "three";
 import ml from "maplibre-gl/dist/maplibre-gl.js";
 import city from "./data.json";
@@ -20,13 +23,13 @@ function style(day) {
     {
       id: "floor",
       type: "background",
-      paint: { "background-color": day ? "#c2d3d9" : "#152235" },
+      paint: { "background-color": day ? "#c2d3d9" : "#202326" },
     },
     {
       id: "park",
       type: "fill",
       source: "green",
-      paint: { "fill-color": day ? "#a0c9b0" : "#163238" },
+      paint: { "fill-color": day ? "#a0c9b0" : "#26322f" },
     },
   ];
   for (let i = 0; i < 2; i++)
@@ -41,8 +44,8 @@ function style(day) {
             ? "#ebf2f5"
             : "#adbfc9"
           : i
-            ? "#30435c"
-            : "#40516a",
+            ? "#404448"
+            : "#54595d",
         "line-width": [
           "interpolate",
           ["exponential", 2],
@@ -59,7 +62,7 @@ function style(day) {
     id: "shadows",
     type: "fill",
     source: "shadows",
-    paint: { "fill-color": "#020918", "fill-opacity": day ? 0.17 : 0.38 },
+    paint: { "fill-color": "#101010", "fill-opacity": day ? 0.17 : 0.38 },
   });
   layers.push({
     id: "lanes",
@@ -68,9 +71,8 @@ function style(day) {
     filter: [">=", "w", 10],
     paint: {
       "line-color": "#91a7bc",
-      "line-opacity": 0.6,
+      "line-opacity": 0.28,
       "line-width": 1,
-      "line-dasharray": [8, 7],
     },
   });
   return {
@@ -210,7 +212,7 @@ gl_FragColor=vec4(col,1.);
       let palette = new Map(s.homes.map((h) => [h.id, colors[h.band]]));
       for (let { h, start, end } of ranges) {
         let c = new T.Color(
-          (palette.get(h.id) as string) || (s.day ? "#879bad" : "#53667e"),
+          (palette.get(h.id) as string) || (s.day ? "#879bad" : "#606569"),
         );
         if (s.level >= 0 && !selected.has(h.id)) c.multiplyScalar(0.16);
         if (s.sel && h.id !== s.sel) c.multiplyScalar(0.48);
@@ -223,170 +225,37 @@ gl_FragColor=vec4(col,1.);
   };
 }
 function tubing(s) {
-  let root = new T.Group(),
-    dots = [],
-    materials = new Map(),
-    parts = new Map();
-  function material(color) {
-    if (!materials.has(color))
-      materials.set(
-        color,
-        new T.MeshPhongMaterial({
-          color,
-          specular: 0x9caec9,
-          shininess: 30,
-          side: T.DoubleSide,
-        }),
-      );
-    return materials.get(color);
+  const root = new T.Group();
+  const path = new Set(route(s.pipes, s.sel));
+  const sets: number[][] = [[], [], []];
+  const byId = new Map<number, any>(s.pipes.map((p) => [p.id, p]));
+  for (const pipe of s.pipes) {
+    const kind = pipe.id === s.fault ? 2 : path.has(pipe.id) ? 1 : 0;
+    if (!kind && (!s.show || (pipe.z < 0 && !s.under))) continue;
+    const positions = sets[kind],
+      parent = byId.get(pipe.parent);
+    const { p, z } = pipe;
+    if (parent && parent.z !== z) positions.push(...p[0], parent.z, ...p[0], z);
+    for (let i = 1; i < p.length; i++)
+      positions.push(...p[i - 1], z, ...p[i], z);
   }
-  function rod(a, b, r, color) {
-    let mid = a.clone().lerp(b, 0.5),
-      dir = b.clone().sub(a);
-    let mat = new T.Matrix4().compose(
-      mid,
-      new T.Quaternion().setFromUnitVectors(
-        new V(0, 1, 0),
-        dir.clone().normalize(),
-      ),
-      new V(r, dir.length(), r),
-    );
-    if (!parts.has(color)) parts.set(color, []);
-    parts.get(color).push(mat);
-  }
-  let path = route(s.pipes, s.sel);
-  for (let pipe of s.pipes) {
-    let alert = pipe.id === s.fault,
-      active = path.includes(pipe.id) || alert;
-    if (!s.show && !active) continue;
-    let { p, z, d } = pipe,
-      base = s.pipes.find((a) => a.id === pipe.parent);
-    if (p.length < 2 || (z < 0 && !s.under && !active)) continue;
-    let r = (d / 2000 + 0.15) * (active ? 1.65 : 1.15);
-    for (let sign of [1, -1]) {
-      let points = p.map(([x, y]) => new V(x, y, z));
-      if (base && base.z !== z) points.unshift(new V(p[0][0], p[0][1], base.z));
-      if (pipe.house && z > 0) points.push(new V(p.at(-1)[0], p.at(-1)[1], -2));
-      points = points.filter((q, i, a) => !i || q.distanceTo(a[i - 1]) > 0.05);
-      if (points.length < 2) continue;
-      let curve = new T.CurvePath(),
-        last;
-      let shifted = points.map((a, i) => {
-        let dir = points[Math.min(points.length - 1, i + 1)]
-          .clone()
-          .sub(points[Math.max(0, i - 1)]);
-        return a
-          .clone()
-          .add(
-            new V(-dir.y, dir.x, 0)
-              .normalize()
-              .multiplyScalar(sign * (r + 0.18)),
-          );
-      });
-      if (base) {
-        let prev = base.p.at(-2),
-          end = base.p.at(-1),
-          q = new V(end[0] - prev[0], end[1] - prev[1], 0).normalize();
-        let rb =
-          (base.d / 2000 + 0.15) *
-          (path.includes(base.id) || base.id === s.fault ? 1.65 : 1.15);
-        let joint = new V(end[0], end[1], base.z).addScaledVector(
-          new V(-q.y, q.x, 0),
-          sign * (rb + 0.18),
-        );
-        if (joint.distanceTo(shifted[0]) > 0.01)
-          rod(joint, shifted[0], r, 0xbccbd9);
-        rod(
-          joint.clone().addScaledVector(q, -0.22),
-          joint.clone().addScaledVector(q, 0.22),
-          Math.max(rb, r) * 1.17,
-          0x98aaba,
-        );
-      }
-      last = shifted[0];
-      for (let i = 1; i < shifted.length - 1; i++) {
-        let a = shifted[i],
-          b = shifted[i + 1],
-          q = shifted[i - 1],
-          len = Math.min(1.7, a.distanceTo(q) * 0.4, a.distanceTo(b) * 0.4);
-        let u = a.clone().lerp(q, len / a.distanceTo(q)),
-          v = a.clone().lerp(b, len / a.distanceTo(b));
-        curve.add(new T.LineCurve3(last, u));
-        curve.add(new T.QuadraticBezierCurve3(u, a, v));
-        last = v;
-      }
-      curve.add(new T.LineCurve3(last, shifted.at(-1)));
-      let length = curve.getLength(),
-        tint = alert
-          ? 0xff3322
-          : active
-            ? 0xffdc64
-            : sign > 0
-              ? 0xff562e
-              : 0x369cff;
-      let tube = new T.Mesh(
-        new T.TubeGeometry(
-          curve,
-          Math.ceil(length / 1.2) + points.length * 3,
-          r,
-          9,
-          false,
-        ),
-        material(tint),
-      );
-
-      root.add(tube);
-      for (let i = 1; i < length; i += 7) {
-        let a = curve.getPointAt(i / length),
-          b = curve.getTangentAt(i / length);
-        rod(a, a.clone().addScaledVector(b, 0.33), r * 1.14, 0xb6c4cf);
-        if (a.z > 1 && i % 14 === 1) {
-          rod(a, new V(a.x, a.y, 0), 0.16, 0x8292a5);
-          rod(new V(a.x, a.y, 0), new V(a.x, a.y, 0.29), 0.39, 0x636e7d);
-        }
-        if (!alert && !active && length - i > 3) {
-          let mid = curve.getPointAt((i + 1.5) / length),
-            stop = curve.getPointAt((i + 3) / length);
-          if (mid.distanceTo(a.clone().lerp(stop, 0.5)) < 0.03)
-            rod(a, stop, r * 1.03, 0xb7c7d7);
-        }
-      }
-      for (let j = 0; j < length; j += 22)
-        dots.push({ curve, sign, r, length, j });
-    }
-  }
-  for (let [color, a] of parts) {
-    let mesh = new T.InstancedMesh(
-      new T.CylinderGeometry(1, 1, 1, 8),
-      material(color),
-      a.length,
-    );
-    a.forEach((v, i) => mesh.setMatrixAt(i, v));
+  sets.forEach((v, k) => {
+    if (!v.length) return;
+    const g = new LineSegmentsGeometry().setPositions(v);
+    const mat = new LineMaterial({
+      color: (s.day
+        ? [0x45535b, 0x006c71, 0x761b99]
+        : [0xc6d4da, 0x42f1e4, 0xe29bff])[k],
+      linewidth: [1.55, 2.4, 3][k],
+      dashed: false,
+      depthWrite: false,
+    });
+    const mesh = new LineSegments2(g, mat);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 10 + k;
     root.add(mesh);
-  }
-  let markers = new T.InstancedMesh(
-    new T.SphereGeometry(1, 7, 5),
-    new T.MeshBasicMaterial({ color: 0xfff6d5 }),
-    dots.length,
-  );
-  markers.frustumCulled = false;
-  root.add(markers);
-  return {
-    root,
-    run(t) {
-      dots.forEach(({ curve, sign, r, length, j }, i) => {
-        let a = ((t * 0.004 + j) % length) / length;
-        let point = curve.getPointAt(sign === 1 ? a : 1 - a);
-        markers.setMatrixAt(
-          i,
-          new T.Matrix4()
-            .makeScale(r * 1.45, r * 1.45, r * 1.45)
-            .setPosition(point),
-        );
-      });
-      markers.instanceMatrix.needsUpdate = true;
-    },
-  };
+  });
+  return { root };
 }
 export function dispose(root) {
   root.traverse((o) => {
@@ -398,7 +267,7 @@ export function dispose(root) {
 export function atlas(container, labels, choose) {
   const initial = {
     center: ll([28, 60]),
-    zoom: Math.min(17.35, Math.max(16.35, 16.9 + Math.log2(innerWidth / 1200))),
+    zoom: Math.min(17.1, Math.max(16.35, 16.62 + Math.log2(innerWidth / 1200))),
     pitch: 53,
     bearing: -24,
   };
@@ -420,65 +289,181 @@ export function atlas(container, labels, choose) {
     s,
     renderer,
     last = "",
-    ray = new T.Raycaster(),
-    ready = false;
+    ray = new T.Raycaster();
   scene.add(cityMesh.mesh, new T.AmbientLight(0xffffff, 1.6));
   let sun = new T.DirectionalLight(0xfff6ec, 2.1);
   sun.position.set(-5, -6, 9);
   scene.add(sun);
-  function project(x, y, z) {
-    let a = new V(x, y, z).applyMatrix4(camera.projectionMatrix);
-    return [
-      ((1 + a.x) * container.clientWidth) / 2,
-      ((1 - a.y) * container.clientHeight) / 2,
-    ];
-  }
+  const roads = city.r
+    .filter(([p, w, n]) => n && w >= 6 && isNaN(Number(n)))
+    .flatMap(([points, w, name]: any) => {
+      const parts = [];
+      for (let i = 1; i < points.length; i++) {
+        let [x, y] = points[i - 1],
+          [u, v] = points[i];
+        let length = Math.hypot(u - x, v - y);
+        if (length < 9) continue;
+        let count = Math.ceil(length / 55);
+        for (let j = 0; j < count; j++) {
+          let t = (j + 0.5) / count;
+          parts.push({
+            x: x + t * (u - x),
+            y: y + t * (v - y),
+            dx: (u - x) / length,
+            dy: (v - y) / length,
+            name: name.replace("проспект", "пр-т").replace("улица", "ул."),
+            w,
+          });
+        }
+      }
+      return parts;
+    });
+  const numbered = city.b
+    .filter((h) => /\s\d/.test(h.n))
+    .sort((a, b) => Number(b.a) - Number(a.a));
+  const v3 = new V();
   function place() {
     if (!s) return;
-    const rect = container.getBoundingClientRect();
-    const covers = Array.from(
+    const rect = container.getBoundingClientRect(),
+      width = rect.width,
+      height = rect.height;
+    const canvas = labels.firstElementChild as HTMLCanvasElement;
+    const ratio = Math.min(2, devicePixelRatio);
+    if (
+      canvas.width !== Math.round(width * ratio) ||
+      canvas.height !== Math.round(height * ratio)
+    ) {
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+    }
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    const boxes = Array.from(
       container.parentElement.querySelectorAll(
-        "aside,.legend:not([hidden]),.tools,.reopen",
+        "aside,.legend:not([hidden]),.tools,.reopen,.credit",
       ),
-    ).map((e: Element) => e.getBoundingClientRect());
-    let used = [],
-      w = container.clientWidth,
-      height = container.clientHeight;
-    for (let el of labels.children) {
-      let { x, y, z } = el.dataset,
-        [u, v] = project(+x, +y, +z);
-      let visible =
-        u > 42 &&
-        u < w - 42 &&
-        v > 40 &&
-        v < height - 40 &&
-        !covers.some(
-          (r) =>
-            u + rect.left > r.left - 31 &&
-            u + rect.left < r.right + 31 &&
-            v + rect.top > r.top &&
-            v + rect.top < r.bottom + 40,
-        ) &&
-        !used.some(([a, b]) => Math.abs(a - u) < 105 && Math.abs(v - b) < 70);
-      if (visible) used.push([u, v]);
-      el.style.display = visible ? "" : "none";
-      if (visible)
-        el.style.transform =
-          "translate(" +
-          Math.round(u) +
-          "px," +
-          Math.round(v) +
-          "px) translate(-50%,-100%)" +
-          (el.tagName === "SPAN"
-            ? " rotate(" +
-              Math.atan2(
-                project(+x + 10, +y, 0)[1] - v,
-                project(+x + 10, +y, 0)[0] - u,
-              ) +
-              "rad)"
-            : "");
+    ).map((e: Element) => {
+      const r = e.getBoundingClientRect();
+      return [
+        r.left - rect.left,
+        r.top - rect.top,
+        r.right - rect.left,
+        r.bottom - rect.top,
+      ];
+    });
+    function reserve(x, y, w, h) {
+      let a = x - w / 2,
+        b = y - h / 2,
+        c = x + w / 2,
+        d = y + h / 2;
+      if (
+        a < 3 ||
+        b < 2 ||
+        c > width - 3 ||
+        d > height - 2 ||
+        boxes.some((r) => a < r[2] && b < r[3] && c > r[0] && d > r[1])
+      )
+        return false;
+      boxes.push([a, b, c, d]);
+      return true;
+    }
+    function screen(x, y, z) {
+      v3.set(x, y, z).applyMatrix4(camera.projectionMatrix);
+      return [((1 + v3.x) * width) / 2, ((1 - v3.y) * height) / 2, v3.z];
+    }
+    const tagged = new Set();
+    function drawTags() {
+      for (let el of labels.querySelectorAll("button")) {
+        const { x, y, z } = el.dataset,
+          [u, v, depth] = screen(+x, +y, +z);
+        const visible =
+          depth < 1 &&
+          reserve(u, v - 13, el.textContent.length > 7 ? 85 : 73, 31);
+        el.style.display = visible ? "" : "none";
+        if (visible) {
+          el.style.transform =
+            "translate(" +
+            Math.round(u) +
+            "px," +
+            Math.round(v) +
+            "px) translate(-50%,-100%)";
+          tagged.add(+x + ":" + +y);
+        }
+      }
+    }
+    if (width >= 750 || s.sel) drawTags();
+    ctx.lineJoin = "round";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "600 12px Arial";
+    let placed = [];
+    const candidates = [];
+    for (let r of roads) {
+      const [x, y, depth] = screen(r.x, r.y, 0);
+      if (depth >= 1 || x < 10 || x > width - 10 || y < 10 || y > height - 10)
+        continue;
+      const [u, v] = screen(r.x + 10 * r.dx, r.y + 10 * r.dy, 0);
+      const scale = Math.hypot(u - x, v - y);
+      if (scale < 4) continue;
+      const angle = Math.atan2(v - y, u - x);
+      candidates.push({
+        x,
+        y,
+        angle,
+        name: r.name,
+        rank: Math.hypot(x - width * 0.57, y - height * 0.48) - r.w * 12,
+      });
+    }
+    for (let r of candidates.sort((a, b) => a.rank - b.rank)) {
+      let { x, y, angle, name } = r;
+      if (
+        placed.some(
+          (a) =>
+            a.name === name &&
+            Math.hypot(a.x - x, a.y - y) < Math.min(650, width * 0.78),
+        )
+      )
+        continue;
+      if (Math.abs(angle) > Math.PI / 2) angle += Math.PI;
+      const len = ctx.measureText(name).width + 14;
+      if (
+        !reserve(
+          x,
+          y,
+          Math.abs(Math.cos(angle)) * len + 17,
+          Math.abs(Math.sin(angle)) * len + 18,
+        )
+      )
+        continue;
+      placed.push(r);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = s.day ? "#ffffff" : "#252525";
+      ctx.fillStyle = s.day ? "#303030" : "#fafafa";
+      ctx.strokeText(name, 0, 0);
+      ctx.fillText(name, 0, 0);
+      ctx.restore();
+    }
+    if (width < 750 && !s.sel) drawTags();
+    ctx.font = "bold 11px Arial";
+    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = "#202020";
+    ctx.fillStyle = "#fff";
+    for (const h of numbered) {
+      if (tagged.has(h.x + ":" + h.y) || (!h.a && map.getZoom() < 16.65))
+        continue;
+      let [x, y, z] = screen(h.x, h.y, h.l * 3.2);
+      if (z >= 1 || x < 0 || y < 0 || x > width || y > height) continue;
+      let num = h.n.split(" ").at(-1);
+      if (num.length > 7 || !reserve(x, y, num.length * 7 + 18, 24)) continue;
+      ctx.strokeText(num, x, y);
+      ctx.fillText(num, x, y);
     }
   }
+
   let layer = {
     id: "model",
     type: "custom",
@@ -490,7 +475,6 @@ export function atlas(container, labels, choose) {
         antialias: true,
       });
       renderer.autoClear = false;
-      ready = true;
     },
     render(gl, args) {
       if (!s) return;
@@ -500,7 +484,7 @@ export function atlas(container, labels, choose) {
       camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
       renderer.resetState();
       renderer.clearDepth();
-      pipes?.run(reduce.matches ? 0 : performance.now());
+
       if (!s.under) {
         renderer.render(scene, camera);
       } else {
@@ -516,17 +500,6 @@ export function atlas(container, labels, choose) {
     },
   };
   map.on("load", () => map.addLayer(layer as any));
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
-  let timer = setInterval(() => {
-    if (
-      ready &&
-      !reduce.matches &&
-      s?.show &&
-      !document.hidden &&
-      !map.isMoving()
-    )
-      map.triggerRepaint();
-  }, 65);
   map.on("click", (e) => {
     let x = (e.point.x / container.clientWidth) * 2 - 1,
       y = 1 - (e.point.y / container.clientHeight) * 2;
@@ -560,7 +533,14 @@ export function atlas(container, labels, choose) {
       }
       s = next;
       cityMesh.paint(s);
-      let key = JSON.stringify([s.pipes, s.show, s.under, s.sel, s.fault]);
+      let key = JSON.stringify([
+        s.day,
+        s.pipes,
+        s.show,
+        s.under,
+        s.sel,
+        s.fault,
+      ]);
       if (key !== last) {
         last = key;
         if (pipes) {
@@ -573,7 +553,6 @@ export function atlas(container, labels, choose) {
       map.triggerRepaint();
     },
     destroy() {
-      clearInterval(timer);
       dispose(scene);
       map.remove();
     },
