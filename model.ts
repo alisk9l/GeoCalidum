@@ -115,7 +115,7 @@ export function drop(sim, now) {
     ? Math.max(0, sim.depth - (now - sim.fix) / 1200)
     : Math.min(5.5, Math.max(0, (now - sim.start) / 1700));
 }
-export function monitor(state, now, e) {
+export function monitor(state, now, e, resident = false) {
   let delta = drop(state.sim, now);
   return H.map((h) => {
     let loss = state.sim?.ids.includes(h.id) ? delta : 0;
@@ -123,14 +123,14 @@ export function monitor(state, now, e) {
       .filter((s) => s.home === h.id)
       .map((s) => ({ ...s, v: s.off ? NaN : +(s.temp - loss).toFixed(1) }));
     let temps = sensors.filter((s) => s.e === e && !s.off).map((s) => s.v),
-      t = avg(temps);
+      t = resident && !e && temps.length < 3 ? NaN : avg(temps);
     return {
       ...h,
       t,
-      sensors,
+      sensors: resident ? [] : sensors,
       loss,
       band: band(t, e),
-      min: temps.length ? Math.min(...temps) : NaN,
+      min: !resident && temps.length ? Math.min(...temps) : NaN,
     };
   });
 }

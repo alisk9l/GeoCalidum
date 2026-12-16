@@ -1065,3 +1065,16 @@ body[data-theme="light"] {
   color: #595c5d;
   border-color: #d7d9d9;
 }
+.privacy {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--sub);
+  font-size: 12px;
+  line-height: 1.55;
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+}
+.privacy svg {
+  flex: none;
+}

@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState as use } from "react";
 import { createRoot } from "react-dom/client";
 import { get, update } from "idb-keyval";
 import {
+  ShieldCheck,
   Map as MapIcon,
   MapPin,
   ChartNoAxesCombined,
@@ -199,6 +200,7 @@ function App() {
     [q, Q] = use(""),
     [floor, F] = use(1),
     [cut, C] = use(false),
+    [detail, setDetail] = use(false),
     [msg, M] = use(""),
     [draft, B] = use<any>(null),
     [sensor, G] = use(""),
@@ -214,7 +216,7 @@ function App() {
     pipes = db.pipes,
     sim = state.sim,
     depth = drop(sim, now),
-    homes = monitor(db, now, !!entr),
+    homes = monitor(db, now, !!entr, !op),
     h = homes.find((a) => a.id === sel),
     s = db.sensors.find((s) => s.id === sensor),
     issue = sim && depth >= 0.9 && !sim.fix,
@@ -233,7 +235,7 @@ function App() {
           },
         ]
       : []),
-    ...bad
+    ...(op ? bad : [])
       .filter((a, i) => bad.findIndex((b) => b.home === a.home) === i)
       .map((a) => ({
         key: a.id,
@@ -328,6 +330,7 @@ function App() {
     depth,
     level,
     filtered,
+    op,
     q,
     sel,
     day,
@@ -358,6 +361,7 @@ function App() {
     R(false);
     Q("");
     C(false);
+    setDetail(false);
     if (t !== "Дом" && t !== "Обращение") A(0);
     return true;
   }
@@ -493,6 +497,8 @@ function App() {
   function roles(res) {
     if (!panel("Карта")) return;
     O(res);
+    Y("");
+    G("");
     if (location.protocol !== "file:")
       history.replaceState(
         null,
@@ -845,12 +851,22 @@ function App() {
               <>
                 <h2>{addr(h.n)}</h2>
                 <p>
-                  {h.l} эт. · {names[h.band]} · минимум {fmt(h.min)}
+                  {h.l} эт. · {names[h.band]}
+                  {op &&
+                    detail &&
+                    Number.isFinite(h.min) &&
+                    " · минимум " + fmt(h.min)}
                 </p>
-                <p>
-                  Датчики в квартирах: {h.sensors.filter((a) => !a.e).length} ·
-                  в подъезде: {h.sensors.filter((a) => a.e).length}
-                </p>
+                {!detail && (
+                  <div className="privacy">
+                    <ShieldCheck />
+                    <span>
+                      {!op && !entr && !Number.isFinite(h.t)
+                        ? "Для среднего нужны показания минимум трёх квартирных датчиков."
+                        : "Сводка по дому. Этажи и расположение датчиков скрыты."}
+                    </span>
+                  </div>
+                )}
                 <Tabs list={["Квартиры", "Подъезды"]} value={entr} set={E} />
                 <div className="row sub">
                   <h3>Средняя температура</h3>
@@ -860,30 +876,68 @@ function App() {
                   </strong>
                 </div>
                 <Chart h={h} />
-                <button className="wide" onClick={() => C(!cut)}>
+                <button
+                  className="wide"
+                  onClick={() => {
+                    C(!cut);
+                    setDetail(false);
+                  }}
+                >
                   <Box />
                   {cut ? "Скрыть разрез" : "Поэтажный 3D-разрез"}
                 </button>
                 {cut && (
                   <>
-                    <Cut day={day} h={h} floor={floor} select={F} />
-                    <small>Серым отмечены помещения без показаний</small>
-                    <select
-                      aria-label="Выберите этаж"
-                      value={floor}
-                      onChange={(e) => F(+e.target.value)}
-                    >
-                      {Array.from({ length: h.l }, (_, i) => (
-                        <option key={i} value={i + 1}>
-                          Этаж {i + 1} · датчиков:{" "}
-                          {h.sensors.filter((a) => a.floor === i + 1).length}
-                        </option>
-                      ))}
-                    </select>
+                    <Cut
+                      day={day}
+                      h={h}
+                      floor={floor}
+                      select={F}
+                      detailed={op && detail}
+                      entrance={!!entr}
+                    />
+                    {!detail && (
+                      <small>
+                        Цвет показывает среднее по{" "}
+                        {entr ? "подъездам" : "квартирам"} всего дома. Это не
+                        показания отдельных этажей.
+                      </small>
+                    )}
+                    {op && (
+                      <button
+                        className="wide"
+                        aria-pressed={detail}
+                        onClick={() => setDetail(!detail)}
+                      >
+                        {detail
+                          ? "Скрыть данные по этажам"
+                          : "Показать данные по этажам"}
+                      </button>
+                    )}
+                    {op && detail && (
+                      <>
+                        <small>Серым отмечены помещения без показаний</small>
+                        <select
+                          aria-label="Выберите этаж"
+                          value={floor}
+                          onChange={(e) => F(+e.target.value)}
+                        >
+                          {Array.from({ length: h.l }, (_, i) => (
+                            <option key={i} value={i + 1}>
+                              Этаж {i + 1} · датчиков:{" "}
+                              {
+                                h.sensors.filter((a) => a.floor === i + 1)
+                                  .length
+                              }
+                            </option>
+                          ))}
+                        </select>
+                      </>
+                    )}
                   </>
                 )}
-                {op && (
-                  <details open={cut}>
+                {op && detail && (
+                  <details open>
                     <summary>
                       {cut ? "Датчики на этаже" : "Датчики"} ·{" "}
                       {
@@ -931,6 +985,10 @@ function App() {
                   {options}
                 </select>
                 <label htmlFor="message">Описание проблемы</label>
+                <small>
+                  Не указывайте имя, телефон или номер квартиры. Текст доступен
+                  в обеих ролях этого браузера.
+                </small>
                 <textarea
                   id="message"
                   value={text}

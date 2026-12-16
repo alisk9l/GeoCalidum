@@ -1,8 +1,8 @@
 import React, { useEffect, useRef } from "react";
 import * as T from "three";
 import { dispose } from "./scene";
-import { colors, band } from "./model";
-export default function Cut({ h, floor, select, day }) {
+import { colors, band, avg } from "./model";
+export default function Cut({ h, floor, select, day, detailed, entrance }) {
   let host = useRef(null);
   useEffect(() => {
     let el = host.current,
@@ -45,34 +45,58 @@ export default function Cut({ h, floor, select, day }) {
         22,
         0.24,
         7,
-        i === floor ? (day ? "#202020" : "#fff") : day ? "#96999a" : "#8292a8",
+        detailed && i === floor
+          ? day
+            ? "#202020"
+            : "#fff"
+          : day
+            ? "#96999a"
+            : "#8292a8",
         i,
       );
       for (let j of [-1, 0, 1]) {
-        let s = h.sensors.filter((s) => s.floor === i && s.e === (j === 0))[
-          j === 1 ? 1 : 0
-        ];
-        box(j * 7, y, -1, 6.8, 1.87, 4.2, colors[band(s?.v, !j)], i);
+        const category = j === 0;
+        const readings = detailed
+          ? h.sensors.filter((s) => s.floor === i && s.e === category && !s.off)
+          : [];
+        const level = detailed
+          ? band(avg(readings.map((s) => s.v)), category)
+          : category === entrance
+            ? h.band
+            : 5;
+        box(j * 7, y, -1, 6.8, 1.87, 4.2, colors[level], i);
         box(j * 7 - 3.4, y, 0, 0.15, 2, 7, day ? "#bcbfc0" : "#c7d8e6", i);
         for (let k of [-1, 1])
           box(j * 7 + k * 1.55, y, 1.15, 1.6, 1, 0.1, "#213044", i);
       }
     }
     renderer.render(scene, cam);
-    renderer.domElement.onclick = (e) => {
-      let ray = new T.Raycaster();
-      ray.setFromCamera(
-        new T.Vector2((e.offsetX / w) * 2 - 1, 1 - e.offsetY / 125),
-        cam,
-      );
-      let a = ray.intersectObjects(scene.children)[0];
-      if (a) select(a.object.userData.i);
-    };
+    if (detailed)
+      renderer.domElement.onclick = (e) => {
+        let ray = new T.Raycaster();
+        ray.setFromCamera(
+          new T.Vector2((e.offsetX / w) * 2 - 1, 1 - e.offsetY / 125),
+          cam,
+        );
+        let a = ray.intersectObjects(scene.children)[0];
+        if (a) select(a.object.userData.i);
+      };
     return () => {
       dispose(scene);
       renderer.dispose();
       el.replaceChildren();
     };
-  }, [day, h.id, floor, h.loss, JSON.stringify(h.sensors)]);
-  return <div ref={host} style={{ cursor: "pointer" }} />;
+  }, [
+    detailed,
+    entrance,
+    h.band,
+    day,
+    h.id,
+    floor,
+    h.loss,
+    JSON.stringify(h.sensors),
+  ]);
+  return (
+    <div ref={host} style={{ cursor: detailed ? "pointer" : "default" }} />
+  );
 }
