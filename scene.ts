@@ -1,6 +1,4 @@
-import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
-import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
-import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
+import { tubing } from "./network";
 import * as T from "three";
 import ml from "maplibre-gl/dist/maplibre-gl.js";
 import city from "./data.json";
@@ -224,39 +222,6 @@ gl_FragColor=vec4(col,1.);
     },
   };
 }
-function tubing(s) {
-  const root = new T.Group();
-  const path = new Set(route(s.pipes, s.sel));
-  const sets: number[][] = [[], [], []];
-  const byId = new Map<number, any>(s.pipes.map((p) => [p.id, p]));
-  for (const pipe of s.pipes) {
-    const kind = pipe.id === s.fault ? 2 : path.has(pipe.id) ? 1 : 0;
-    if (!kind && (!s.show || (pipe.z < 0 && !s.under))) continue;
-    const positions = sets[kind],
-      parent = byId.get(pipe.parent);
-    const { p, z } = pipe;
-    if (parent && parent.z !== z) positions.push(...p[0], parent.z, ...p[0], z);
-    for (let i = 1; i < p.length; i++)
-      positions.push(...p[i - 1], z, ...p[i], z);
-  }
-  sets.forEach((v, k) => {
-    if (!v.length) return;
-    const g = new LineSegmentsGeometry().setPositions(v);
-    const mat = new LineMaterial({
-      color: (s.day
-        ? [0x384148, 0x006c71, 0x761b99]
-        : [0xc6d4da, 0x42f1e4, 0xe29bff])[k],
-      linewidth: [1.55, 2.4, 3][k],
-      dashed: false,
-      depthWrite: false,
-    });
-    const mesh = new LineSegments2(g, mat);
-    mesh.frustumCulled = false;
-    mesh.renderOrder = 10 + k;
-    root.add(mesh);
-  });
-  return { root };
-}
 export function dispose(root) {
   root.traverse((o) => {
     o.geometry?.dispose();
@@ -276,7 +241,7 @@ export function atlas(container, labels, initialDay, choose) {
     style: style(initialDay),
     ...initial,
     minZoom: 14,
-    maxZoom: 21,
+    maxZoom: 22,
     maxPitch: 82,
     attributionControl: false,
     canvasContextAttributes: { antialias: true },
@@ -478,6 +443,7 @@ export function atlas(container, labels, initialDay, choose) {
     },
     render(gl, args) {
       if (!s) return;
+      pipes.detail(map.getZoom());
       camera.projectionMatrix
         .fromArray(args.defaultProjectionData.mainMatrix)
         .multiply(local);
@@ -512,6 +478,14 @@ export function atlas(container, labels, initialDay, choose) {
   });
   return {
     map,
+    inspectNetwork() {
+      const span = s.pipes.find(p => p.z > 0 && p.p.length === 2 &&
+        Math.abs(p.p[1][0] - p.p[0][0]) >= 85);
+      if (!span) return;
+      const [a,b] = span.p;
+      map.easeTo({center:ll([(a[0]+b[0])/2,a[1]+4]),zoom:Math.min(20.9,20.9+Math.log2(container.clientWidth/740)),
+        pitch:63,bearing:-28,duration:900});
+    },
     reset() {
       map.easeTo(initial);
     },
