@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from "react";
 import * as T from "three";
 import { dispose } from "./scene";
 import { colors, band } from "./model";
-export default function Cut({ h, floor, select }) {
+export default function Cut({ h, floor, select, day }) {
   let host = useRef(null);
   useEffect(() => {
     let el = host.current,
@@ -38,11 +38,20 @@ export default function Cut({ h, floor, select }) {
     }
     for (let i = 1; i <= h.l; i++) {
       let y = (i - (h.l + 1) / 2) * 2.65;
-      box(0, y - 1.08, 0, 22, 0.24, 7, i === floor ? "#fff" : "#8292a8", i);
+      box(
+        0,
+        y - 1.08,
+        0,
+        22,
+        0.24,
+        7,
+        i === floor ? (day ? "#202020" : "#fff") : day ? "#96999a" : "#8292a8",
+        i,
+      );
       for (let j of [-1, 0, 1]) {
         let s = h.sensors.find((s) => s.floor === i && s.e === (j === 0));
         box(j * 7, y, -1, 6.8, 1.87, 4.2, colors[band(s?.v, !j)], i);
-        box(j * 7 - 3.4, y, 0, 0.15, 2, 7, "#c7d8e6", i);
+        box(j * 7 - 3.4, y, 0, 0.15, 2, 7, day ? "#bcbfc0" : "#c7d8e6", i);
         for (let k of [-1, 1])
           box(j * 7 + k * 1.55, y, 1.15, 1.6, 1, 0.1, "#213044", i);
       }
@@ -62,6 +71,6 @@ export default function Cut({ h, floor, select }) {
       renderer.dispose();
       el.replaceChildren();
     };
-  }, [h.id, floor, h.loss, JSON.stringify(h.sensors)]);
+  }, [day, h.id, floor, h.loss, JSON.stringify(h.sensors)]);
   return <div ref={host} style={{ cursor: "pointer" }} />;
 }

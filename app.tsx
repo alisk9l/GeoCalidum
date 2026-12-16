@@ -127,14 +127,19 @@ function Chart({ h }) {
       >
         {[max, (max + min) / 2, min].map((v, i) => (
           <g key={i}>
-            <path d={"M0 " + (6 + i * 38) + "h273"} stroke="#494949" />
-            <text x="278" y={11 + i * 38} fill="#c6c6c6" fontSize="10">
+            <path d={"M0 " + (6 + i * 38) + "h273"} stroke="var(--grid)" />
+            <text x="278" y={11 + i * 38} fill="var(--sub)" fontSize="10">
               {fmt(v)}
             </text>
           </g>
         ))}
-        <polygon points={"0,90 " + line + " 273,90"} fill="#ffffff14" />
-        <polyline fill="none" stroke="#eeeeee" strokeWidth="2" points={line} />
+        <polygon points={"0,90 " + line + " 273,90"} fill="var(--area)" />
+        <polyline
+          fill="none"
+          stroke="var(--accent)"
+          strokeWidth="2"
+          points={line}
+        />
       </svg>
       <small className="row">
         {["24 ч назад", "7 дней назад", "30 дней назад"][k]}
@@ -179,7 +184,13 @@ function App() {
     [role, R] = use(false),
     [now, N] = use(Date.now()),
     [sel, A] = use(0),
-    [day, D] = use(false),
+    [day, D] = use(() => {
+      try {
+        return localStorage.getItem("geocalidum.theme") !== "dark";
+      } catch {
+        return true;
+      }
+    }),
     [under, U] = use(false),
     [show, W] = use(true),
     [entr, E] = use(0),
@@ -270,6 +281,12 @@ function App() {
       return false;
     }
   }
+  React.useLayoutEffect(() => {
+    document.body.dataset.theme = day ? "light" : "dark";
+    try {
+      localStorage.setItem("geocalidum.theme", document.body.dataset.theme);
+    } catch {}
+  }, [day]);
   useEffect(() => {
     get(key)
       .then((d) => {
@@ -279,7 +296,7 @@ function App() {
       .catch(() => M("Хранилище недоступно"));
     bus.onmessage = (e) => S((old) => (old.rev < e.data.rev ? e.data : old));
     let timer = setInterval(() => N(Date.now()), 500);
-    view.current = atlas(container.current, label.current, (...a) =>
+    view.current = atlas(container.current, label.current, day, (...a) =>
       handler.current(...a),
     );
     return () => {
@@ -570,7 +587,20 @@ function App() {
                   data-y={a.y}
                   data-z={a.l * 3.2 + 2}
                   onClick={() => focus(a)}
-                  style={{ color: a.band === 0 ? "#ffa15d" : colors[a.band] }}
+                  style={{
+                    color: day
+                      ? [
+                          "#b52e19",
+                          "#685419",
+                          "#006345",
+                          "#785300",
+                          "#124e9c",
+                          "#50575c",
+                        ][a.band]
+                      : a.band === 0
+                        ? "#ffa15d"
+                        : colors[a.band],
+                  }}
                 >
                   <b>{a.n.split(" ").at(-1)}</b>
                   {fmt(a.t)}
@@ -830,7 +860,7 @@ function App() {
                 </button>
                 {cut && (
                   <>
-                    <Cut h={h} floor={floor} select={F} />
+                    <Cut day={day} h={h} floor={floor} select={F} />
                     <small>Условная планировка · выберите этаж</small>
                     <select
                       aria-label="Выберите этаж"

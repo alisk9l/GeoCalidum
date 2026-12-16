@@ -23,13 +23,13 @@ function style(day) {
     {
       id: "floor",
       type: "background",
-      paint: { "background-color": day ? "#c2d3d9" : "#202326" },
+      paint: { "background-color": day ? "#e1e3e3" : "#202326" },
     },
     {
       id: "park",
       type: "fill",
       source: "green",
-      paint: { "fill-color": day ? "#a0c9b0" : "#26322f" },
+      paint: { "fill-color": day ? "#c3d6c6" : "#26322f" },
     },
   ];
   for (let i = 0; i < 2; i++)
@@ -41,8 +41,8 @@ function style(day) {
       paint: {
         "line-color": day
           ? i
-            ? "#ebf2f5"
-            : "#adbfc9"
+            ? "#ffffff"
+            : "#c4c7c8"
           : i
             ? "#404448"
             : "#54595d",
@@ -62,7 +62,7 @@ function style(day) {
     id: "shadows",
     type: "fill",
     source: "shadows",
-    paint: { "fill-color": "#101010", "fill-opacity": day ? 0.17 : 0.38 },
+    paint: { "fill-color": "#101010", "fill-opacity": day ? 0.12 : 0.38 },
   });
   layers.push({
     id: "lanes",
@@ -212,7 +212,7 @@ gl_FragColor=vec4(col,1.);
       let palette = new Map(s.homes.map((h) => [h.id, colors[h.band]]));
       for (let { h, start, end } of ranges) {
         let c = new T.Color(
-          (palette.get(h.id) as string) || (s.day ? "#879bad" : "#606569"),
+          (palette.get(h.id) as string) || (s.day ? "#acb1b2" : "#606569"),
         );
         if (s.level >= 0 && !selected.has(h.id)) c.multiplyScalar(0.16);
         if (s.sel && h.id !== s.sel) c.multiplyScalar(0.48);
@@ -244,7 +244,7 @@ function tubing(s) {
     const g = new LineSegmentsGeometry().setPositions(v);
     const mat = new LineMaterial({
       color: (s.day
-        ? [0x45535b, 0x006c71, 0x761b99]
+        ? [0x384148, 0x006c71, 0x761b99]
         : [0xc6d4da, 0x42f1e4, 0xe29bff])[k],
       linewidth: [1.55, 2.4, 3][k],
       dashed: false,
@@ -264,7 +264,7 @@ export function dispose(root) {
     if (o.isInstancedMesh) o.dispose();
   });
 }
-export function atlas(container, labels, choose) {
+export function atlas(container, labels, initialDay, choose) {
   const initial = {
     center: ll([28, 60]),
     zoom: Math.min(17.1, Math.max(16.35, 16.62 + Math.log2(innerWidth / 1200))),
@@ -273,7 +273,7 @@ export function atlas(container, labels, choose) {
   };
   let map = new ml.Map({
     container,
-    style: style(false),
+    style: style(initialDay),
     ...initial,
     minZoom: 14,
     maxZoom: 21,
@@ -450,8 +450,8 @@ export function atlas(container, labels, choose) {
     if (width < 750 && !s.sel) drawTags();
     ctx.font = "bold 11px Arial";
     ctx.lineWidth = 2.6;
-    ctx.strokeStyle = "#202020";
-    ctx.fillStyle = "#fff";
+    ctx.strokeStyle = s.day ? "#fff" : "#202020";
+    ctx.fillStyle = s.day ? "#202020" : "#fff";
     for (const h of numbered) {
       if (tagged.has(h.x + ":" + h.y) || (!h.a && map.getZoom() < 16.65))
         continue;
