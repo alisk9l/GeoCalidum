@@ -1092,3 +1092,12 @@ aside .item :is(strong,b) {
   aside .tabs button { padding-inline: 3px; }
   aside .sub strong { white-space: nowrap; }
 }
+.row.item:has(> strong + svg) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4em 20px;
+  column-gap: 8px;
+}
+.row.item > strong {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
