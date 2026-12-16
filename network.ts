@@ -57,16 +57,10 @@ export function tubing(s) {
   const colors=s.day ? [0x36434b,0x006970,0x771493] : [0xc4d1d6,0x46f3df,0xe29bff];
   const rows=s.pipes.flatMap(pipe=>{
     const k=pipe.id===s.fault?2:selected.has(pipe.id)?1:0;
-    if(!k && (!s.show || (pipe.z<0&&!s.under))) return [];
+    if(!s.show || !s.under) return [];
     const pts=pipe.p.map(([x,y])=>new V(x,y,pipe.z)).filter((p,i,a)=>!i||p.distanceTo(a[i-1])>.01);
     if(pts.length<2) return [];
     const parentZ=byId.get(pipe.parent)?.z??pipe.z;
-    // Illustrative expansion loops on long exposed spans only.
-    if(pipe.z>0 && pts.length===2 && pts[0].distanceTo(pts[1])>=85){
-      const [a,b]=pts, mid=a.clone().lerp(b,.5), d=dir(a,b), n=side(a,b);
-      const left=mid.clone().addScaledVector(d,-3), right=mid.clone().addScaledVector(d,3);
-      pts.splice(1,0,left,left.clone().addScaledVector(n,5),right.clone().addScaledVector(n,5),right);
-    }
     return [{pipe,k,pts,parentZ}];
   });
   function build(level:number){
@@ -121,18 +115,6 @@ export function tubing(s) {
           }
         }
         if(pipe.house) part("lid",points.at(-1),1.12,1.12,1.12);
-      }
-      if(level===2 && pipe.z>0){
-        for(let i=1;i<pts.length;i++){
-          const a=pts[i-1],b=pts[i],d=dir(a,b),len=a.distanceTo(b);
-          const count=Math.ceil(len/9);
-          for(let j=0;j<count;j++){
-            const mid=a.clone().lerp(b,(j+.5)/count),height=pipe.z-r;
-            part("concrete",mid.clone().setZ(height/2),.55,1.35,height,Math.atan2(d.y,d.x));
-            part("lid",mid.clone().setZ(height-.07),.74,2.32,.19,Math.atan2(d.y,d.x));
-            part("concrete",mid.clone().setZ(.12),1.1,2.1,.24,Math.atan2(d.y,d.x));
-          }
-        }
       }
     }
     for(const [key,coords] of lines){

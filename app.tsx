@@ -195,7 +195,6 @@ function App() {
       }
     }),
     [under, U] = use(false),
-    [show, W] = use(true),
     [entr, E] = use(0),
     [labels, L] = use(true),
     [q, Q] = use(""),
@@ -254,7 +253,7 @@ function App() {
     })),
     ...hot.map((a) => ({
       key: "h" + a.id + entr,
-      title: "Перегрев · " + fmt(a.t) + "C",
+      title: "Жарко · " + fmt(a.t) + "C",
       id: a.id,
     })),
   ];
@@ -328,7 +327,7 @@ function App() {
       homes,
       sel: admin ? 0 : sel,
       day,
-      show,
+      show: under,
       under,
       pipes,
       fault: issue ? common : 0,
@@ -342,7 +341,6 @@ function App() {
     q,
     sel,
     day,
-    show,
     under,
     draft,
     entr,
@@ -427,7 +425,6 @@ function App() {
       innerWidth > 750 ? 17.1 : 16.5,
     );
     panel("Карта");
-    W(true);
     U(true);
     E(0);
     commit((base) => base.sim && (!base.sim.fix || drop(base.sim, Date.now()) > 0) ? null : ({
@@ -772,14 +769,8 @@ function App() {
                     <hr />
                     <h3>Слои карты</h3>
                     {toggle(Thermometer, "Метки температуры", labels, L)}
-                    {toggle(Network, "Теплотрассы", show, (v) => {
-                      W(v);
-                      if (!v) U(false);
-                    })}
-                    {toggle(Layers, "Прозрачный грунт", under, (v) => {
-                      U(v);
-                      if (v) W(true);
-                    })}
+                    {toggle(Network, "Подземные теплотрассы", under, U)}
+                    <small>Прозрачный грунт показывает трубы и камеры.</small>
                     {!op && (
                       <>
                         <hr />
@@ -1301,7 +1292,7 @@ function App() {
                   продолжает изменение за последний модельный час.
                 </p>
                 <p>
-                  При приближении линия разделяется на подачу и обратку. Вблизи видны кожухи, опоры и компенсаторы. Детали условные. Выбранный маршрут выделен
+                  При приближении линия разделяется на подачу и обратку. Вблизи видны кожухи, каналы и камеры. Детали условные. Выбранный маршрут выделен
                   бирюзовым, участок для проверки — фиолетовым. Правая кнопка
                   мыши поворачивает и наклоняет вид.
                 </p>
@@ -1364,7 +1355,7 @@ function App() {
           </div>
           <div className="glass">
             <Icon I={Network} title="Рассмотреть теплотрассу" click={() => {
-              W(true);
+              U(true);
               V(false);
               view.current.inspectNetwork();
             }} />

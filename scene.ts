@@ -479,12 +479,12 @@ export function atlas(container, labels, initialDay, choose) {
   return {
     map,
     inspectNetwork() {
-      const span = s.pipes.find(p => p.z > 0 && p.p.length === 2 &&
+      const span = s.pipes.find(p => p.z < 0 && p.p.length === 2 &&
         Math.abs(p.p[1][0] - p.p[0][0]) >= 85);
       if (!span) return;
       const [a,b] = span.p;
-      map.easeTo({center:ll([(a[0]+b[0])/2,a[1]+4]),zoom:Math.min(20.9,20.9+Math.log2(container.clientWidth/740)),
-        pitch:63,bearing:-28,duration:900});
+      map.easeTo({center:ll([b[0],b[1]-2]),zoom:Math.min(20.9,20.9+Math.log2(container.clientWidth/740)),
+        pitch:54,bearing:-28,duration:900});
     },
     reset() {
       map.easeTo(initial);

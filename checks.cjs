@@ -79,3 +79,11 @@ const addresses = [{n:"проспект Ленина 10/1"}, {n:"проспек�
 assert.equal(findHomes(addresses, "пр-т Ленина, д. 10")[0], addresses[1]);
 assert.equal(findHomes(addresses, "Ленина дом 10/1")[0], addresses[0]);
 assert.deepEqual(findHomes(addresses, "   "), []);
+assert.ok(state.pipes.every(p => p.z < 0));
+const oldNet = seed();
+oldNet.pipes = oldNet.pipes.map(p => ({...p,z:2.4}));
+oldNet.tickets.push({id:9});
+const restored = mod.exports.normalizeLayout(oldNet);
+assert.ok(restored.pipes.every(p => p.z < 0));
+assert.deepEqual(restored.tickets,oldNet.tickets);
+assert.equal(mod.exports.names[0],"Жарко");

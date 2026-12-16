@@ -10,7 +10,7 @@ export const colors = [
     "#8493a6",
   ],
   names = [
-    "Перегрев",
+    "Жарко",
     "Тепло",
     "Оптимально",
     "Прохладно",
@@ -81,6 +81,9 @@ function initialSensors(legacy = false) {
   return sensors;
 }
 export function normalizeLayout(state) {
+  if (state.pipes.some(p => p.z >= 0)) {
+    state = { ...state, pipes: state.pipes.map(p => p.z >= 0 ? {...p, z:-2} : p) };
+  }
   if (state.layoutVersion === 2) return state;
   const standard = new Set(initialSensors().map((s) => s.id));
   const legacy = new Map(initialSensors(true).map((s) => [s.id, s]));
