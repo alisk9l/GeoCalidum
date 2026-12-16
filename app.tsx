@@ -46,6 +46,7 @@ import Cut from "./cut";
 import {
   seed,
   normalizeLayout,
+  findHomes,
   H,
   colors,
   names,
@@ -60,7 +61,7 @@ import {
 } from "./model";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./ui.css";
-const bus = new BroadcastChannel("geocalidum-v1"),
+const bus = typeof BroadcastChannel === "function" ? new BroadcastChannel("geocalidum-v1") : null,
   key = "tg1",
   init = seed();
 let clock = (t) =>
@@ -117,7 +118,7 @@ function Chart({ h }) {
     <>
       <Tabs list={["Сутки", "Неделя", "Месяц"]} value={k} set={K} />
       <svg
-        viewBox="0 0 310 94"
+        viewBox="0 0 320 94"
         className="chart"
         role="img"
         aria-label={
@@ -207,7 +208,8 @@ function App() {
     [text, Y] = use(""),
     [open, V] = use(innerWidth > 750),
     [undo, Z] = use([]),
-    [loaded, Ready] = use(false);
+    [loaded, Ready] = use<boolean | null>(false);
+  const sending = useRef(false);
   let view = useRef<any>(null),
     handler = useRef<any>(null),
     label = useRef(null),
@@ -246,7 +248,7 @@ function App() {
         id: a.home,
       })),
     ...cold.map((a) => ({
-      key: "c" + a.id + entr,
+      key: "c" + a.id + entr + (a.loss ? ":" + sim.start : ""),
       title: "Ниже нормы · " + fmt(a.t) + "C",
       id: a.id,
     })),
@@ -272,11 +274,17 @@ function App() {
       let fresh;
       await update(key, (old) => {
         let base = normalizeLayout(old || init);
-        fresh = { ...base, ...change(base), rev: base.rev + 1 };
+        const patch = change(base);
+        if (!patch) return base;
+        fresh = { ...base, ...patch, rev: base.rev + 1 };
         return fresh;
       });
-      S(fresh);
-      bus.postMessage(fresh);
+      if (!fresh) {
+        M("Данные изменились в другой вкладке. Проверьте текущее состояние.");
+        return false;
+      }
+      S((old) => old.rev > fresh.rev ? old : fresh);
+      bus?.postMessage(fresh);
       if (notice) M(notice);
       return true;
     } catch {
@@ -296,8 +304,8 @@ function App() {
         if (d) S((old) => (old.rev > d.rev ? old : normalizeLayout(d)));
         Ready(true);
       })
-      .catch(() => M("Хранилище недоступно"));
-    bus.onmessage = (e) =>
+      .catch(() => { Ready(null); M("Хранилище недоступно"); });
+    if (bus) bus.onmessage = (e) =>
       S((old) => (old.rev < e.data.rev ? normalizeLayout(e.data) : old));
     let timer = setInterval(() => N(Date.now()), 500);
     view.current = atlas(container.current, label.current, day, (...a) =>
@@ -422,11 +430,11 @@ function App() {
     W(true);
     U(true);
     E(0);
-    commit(() => ({
+    commit((base) => base.sim && (!base.sim.fix || drop(base.sim, Date.now()) > 0) ? null : ({
       sim: { start: Date.now(), ids: a.homes.map((h) => h.id), pipe: a.p.id },
     }));
   }
-  function ticket(accident = false) {
+  async function ticket(accident = false) {
     let id = accident ? sim.ids[0] : sel,
       note = accident
         ? "Проверить ветку №" +
@@ -434,9 +442,11 @@ function App() {
           " · " +
           sim.ids.map((id) => addr(house(id).n)).join(", ")
         : text.trim();
-    if (!note) return;
-    commit(
-      (a) => ({
+    if (!note || !id || sending.current) return;
+    sending.current = true;
+    const saved = await commit(
+      (a) => accident && (a.sim?.start !== sim.start || a.sim.fix ||
+        a.tickets.some(t => t.accident === sim.start)) ? null : ({
         tickets: [
           {
             id: Date.now(),
@@ -450,13 +460,15 @@ function App() {
       }),
       "Заявка зарегистрирована",
     );
-    Y("");
+    sending.current = false;
+    if (!saved) return;
+    if (!accident) Y("");
     panel("Заявки");
   }
   let status = ["Новая", "В работе", "Закрыта"];
-  function fix() {
-    commit(
-      (a) => ({
+  async function fix() {
+    const saved = await commit(
+      (a) => a.sim?.start !== sim.start || a.sim.fix ? null : ({
         sim: { ...a.sim, fix: Date.now(), depth: drop(a.sim, Date.now()) },
         tickets: a.tickets.map((t) =>
           t.accident === a.sim.start ? { ...t, status: 2 } : t,
@@ -464,7 +476,7 @@ function App() {
       }),
       "Ремонт завершён. Температура растёт",
     );
-    panel("Карта");
+    if (saved) panel("Карта");
   }
   const tabs = [
     ["Карта", MapIcon],
@@ -473,13 +485,7 @@ function App() {
   ];
   let active = sim && (!sim.fix || depth > 0),
     aTicket = sim && state.tickets.find((t) => t.accident === sim.start);
-  let normal = q.toLowerCase().replace(/проспект|пр-т|ул\.|улица|,|\s/g, "");
-  let found = homes.filter((a) =>
-    a.n
-      .toLowerCase()
-      .replace(/проспект|улица|\s/g, "")
-      .includes(normal),
-  );
+  const found = findHomes(homes, q);
   function toggle(I, title, v, fn) {
     return (
       <button
@@ -732,7 +738,7 @@ function App() {
                             " из " +
                             db.sensors.length +
                             " в сети"
-                          : "Загрузка"}
+                          : loaded === null ? "Без сохранения" : "Загрузка"}
                       </span>
                     </div>
                     <Tabs
@@ -826,7 +832,7 @@ function App() {
                 {issue && (
                   <p>
                     Домов с падением: {declining.length} ·{" "}
-                    {depth < 5.5
+                    {!declining.length ? "Нет доступных показаний" : depth < 5.5
                       ? "Прогноз среднего через 1 ч: " + fmt(prediction) + "C"
                       : "Температура стабилизировалась"}
                   </p>
@@ -1030,7 +1036,7 @@ function App() {
                       {addr(house(t.home).n)}
                       <ChevronRight />
                     </button>
-                    <p>{t.note}</p>
+                    <p className="ticket-note">{t.note}</p>
                     {op ? (
                       <select
                         aria-label="Статус заявки"
@@ -1077,8 +1083,9 @@ function App() {
                 </p>
                 <p>Участков теплосети · {pipes.length}</p>
                 <h3>Температура по домам</h3>
-                {homes
-                  .sort((a, b) => a.t - b.t)
+                {homes.slice()
+                  .sort((a, b) => (Number.isFinite(a.t) ? a.t : Infinity) -
+                    (Number.isFinite(b.t) ? b.t : Infinity))
                   .map((a) => (
                     <button
                       key={a.id}
@@ -1106,7 +1113,7 @@ function App() {
                 {alerts.map((a) => (
                   <section key={a.key}>
                     <small>
-                      {state.ack.includes(a.key) ? "Просмотрено" : a.title}
+                      {state.ack.includes(a.key) ? "Просмотрено · " + a.title : a.title}
                     </small>
                     <button
                       className="row item"
@@ -1252,7 +1259,9 @@ function App() {
                     onClick={async () => {
                       if (
                         await commit(
-                          () => ({ sensors: db.sensors }),
+                          (base) => (base.sensorRev ?? 0) !== (db.sensorRev ?? 0)
+                            ? null
+                            : { sensors: db.sensors, sensorRev: (base.sensorRev ?? 0) + 1 },
                           "Изменения сохранены",
                         )
                       ) {

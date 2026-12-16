@@ -1078,3 +1078,17 @@ body[data-theme="light"] {
 .privacy svg {
   flex: none;
 }
+
+.ticket-note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+aside .item :is(strong,b) {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+@media (max-width: 370px) {
+  aside .layer, aside .wide { font-size: 13px; }
+  aside .tabs button { padding-inline: 3px; }
+  aside .sub strong { white-space: nowrap; }
+}

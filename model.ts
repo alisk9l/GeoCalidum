@@ -134,3 +134,11 @@ export function monitor(state, now, e, resident = false) {
     };
   });
 }
+export function findHomes(homes, query: string) {
+  const clean = (s: string) => s.toLowerCase()
+    .replace(/проспект|пр-т|улица|ул[.]|дом|д[.]|№|,|\s/g, "");
+  const term = clean(query);
+  if (!term) return [];
+  return homes.filter(h => clean(h.n).includes(term))
+    .sort((a,b) => Number(clean(b.n) === term) - Number(clean(a.n) === term));
+}

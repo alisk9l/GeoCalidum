@@ -74,3 +74,8 @@ assert.equal(residents().band, 5);
 assert.ok(Number.isNaN(residents().t));
 assert.ok(Number.isFinite(monitor(sample, 0, true, true)[0].t));
 assert.ok(Number.isFinite(monitor(sample, 0, false)[0].t));
+const findHomes = mod.exports.findHomes;
+const addresses = [{n:"проспект Ленина 10/1"}, {n:"проспект Ленина 10"}];
+assert.equal(findHomes(addresses, "пр-т Ленина, д. 10")[0], addresses[1]);
+assert.equal(findHomes(addresses, "Ленина дом 10/1")[0], addresses[0]);
+assert.deepEqual(findHomes(addresses, "   "), []);
