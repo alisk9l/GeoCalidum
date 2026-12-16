@@ -49,7 +49,9 @@ export default function Cut({ h, floor, select, day }) {
         i,
       );
       for (let j of [-1, 0, 1]) {
-        let s = h.sensors.find((s) => s.floor === i && s.e === (j === 0));
+        let s = h.sensors.filter((s) => s.floor === i && s.e === (j === 0))[
+          j === 1 ? 1 : 0
+        ];
         box(j * 7, y, -1, 6.8, 1.87, 4.2, colors[band(s?.v, !j)], i);
         box(j * 7 - 3.4, y, 0, 0.15, 2, 7, day ? "#bcbfc0" : "#c7d8e6", i);
         for (let k of [-1, 1])

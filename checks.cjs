@@ -44,3 +44,23 @@ assert.equal(
 );
 assert.equal(drop({ ...state.sim, fix: 10000, depth: 5.5 }, 17000), 0);
 console.log("OK", H.length, state.pipes.length, state.sensors.length);
+assert.equal(seed().sensors.length, 200);
+for (const h of H) {
+  const list = seed().sensors.filter((s) => s.home === h.id);
+  assert.deepEqual(
+    list.filter((s) => !s.e).map((s) => s.floor),
+    [1, Math.ceil(h.l / 2), h.l],
+  );
+  assert.deepEqual(
+    list.filter((s) => s.e).map((s) => s.floor),
+    [1],
+  );
+}
+const legacy = seed();
+delete legacy.layoutVersion;
+legacy.tickets = [{ id: 7 }];
+legacy.sensors.push({ ...legacy.sensors[0], id: "manual" });
+const migrated = mod.exports.normalizeLayout(legacy);
+assert.equal(migrated.sensors.length, 201);
+assert.deepEqual(migrated.tickets, legacy.tickets);
+assert.equal(mod.exports.normalizeLayout(migrated), migrated);

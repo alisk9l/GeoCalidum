@@ -55,9 +55,12 @@ export function group(pipes) {
     );
   }
 }
-export function seed() {
+function initialSensors(legacy = false) {
   let sensors = H.flatMap((h, i) =>
-    Array.from({ length: h.l * 2 }, (_, j) => {
+    (legacy
+      ? Array.from({ length: h.l * 2 }, (_, j) => j)
+      : [0, 1, 2 * (Math.ceil(h.l / 2) - 1), 2 * (h.l - 1)]
+    ).map((j) => {
       let e = !!(j % 2),
         base = [22.2, 21.6, 20.5, 23.5, 22.7, 21.8, 19.1, 22.4, 24.7, 21.4][
           i % 10
@@ -75,9 +78,27 @@ export function seed() {
       };
     }),
   );
+  return sensors;
+}
+export function normalizeLayout(state) {
+  if (state.layoutVersion === 2) return state;
+  const standard = new Set(initialSensors().map((s) => s.id));
+  const legacy = new Map(initialSensors(true).map((s) => [s.id, s]));
+  const sensors = state.sensors.filter((s) => {
+    const original = legacy.get(s.id);
+    return (
+      !original ||
+      standard.has(s.id) ||
+      Object.keys(original).some((key) => original[key] !== s[key])
+    );
+  });
+  return { ...state, sensors, layoutVersion: 2 };
+}
+export function seed() {
   return {
     pipes: city.pipes,
-    sensors,
+    layoutVersion: 2,
+    sensors: initialSensors(),
     tickets: [],
     ack: [],
     sim: null,

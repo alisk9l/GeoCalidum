@@ -44,6 +44,7 @@ import { atlas } from "./scene";
 import Cut from "./cut";
 import {
   seed,
+  normalizeLayout,
   H,
   colors,
   names,
@@ -268,7 +269,7 @@ function App() {
     try {
       let fresh;
       await update(key, (old) => {
-        let base = old || init;
+        let base = normalizeLayout(old || init);
         fresh = { ...base, ...change(base), rev: base.rev + 1 };
         return fresh;
       });
@@ -290,11 +291,12 @@ function App() {
   useEffect(() => {
     get(key)
       .then((d) => {
-        if (d) S(d);
+        if (d) S((old) => (old.rev > d.rev ? old : normalizeLayout(d)));
         Ready(true);
       })
       .catch(() => M("Хранилище недоступно"));
-    bus.onmessage = (e) => S((old) => (old.rev < e.data.rev ? e.data : old));
+    bus.onmessage = (e) =>
+      S((old) => (old.rev < e.data.rev ? normalizeLayout(e.data) : old));
     let timer = setInterval(() => N(Date.now()), 500);
     view.current = atlas(container.current, label.current, day, (...a) =>
       handler.current(...a),
@@ -845,6 +847,10 @@ function App() {
                 <p>
                   {h.l} эт. · {names[h.band]} · минимум {fmt(h.min)}
                 </p>
+                <p>
+                  Датчики в квартирах: {h.sensors.filter((a) => !a.e).length} ·
+                  в подъезде: {h.sensors.filter((a) => a.e).length}
+                </p>
                 <Tabs list={["Квартиры", "Подъезды"]} value={entr} set={E} />
                 <div className="row sub">
                   <h3>Средняя температура</h3>
@@ -861,7 +867,7 @@ function App() {
                 {cut && (
                   <>
                     <Cut day={day} h={h} floor={floor} select={F} />
-                    <small>Условная планировка · выберите этаж</small>
+                    <small>Серым отмечены помещения без показаний</small>
                     <select
                       aria-label="Выберите этаж"
                       value={floor}
@@ -869,7 +875,8 @@ function App() {
                     >
                       {Array.from({ length: h.l }, (_, i) => (
                         <option key={i} value={i + 1}>
-                          Этаж {i + 1}
+                          Этаж {i + 1} · датчиков:{" "}
+                          {h.sensors.filter((a) => a.floor === i + 1).length}
                         </option>
                       ))}
                     </select>
@@ -877,7 +884,16 @@ function App() {
                 )}
                 {op && (
                   <details open={cut}>
-                    <summary>Датчики · {h.sensors.length}</summary>
+                    <summary>
+                      {cut ? "Датчики на этаже" : "Датчики"} ·{" "}
+                      {
+                        h.sensors.filter((a) => !cut || a.floor === floor)
+                          .length
+                      }
+                    </summary>
+                    {cut && !h.sensors.some((a) => a.floor === floor) && (
+                      <p>На этом этаже нет датчиков.</p>
+                    )}
                     {h.sensors
                       .filter((a) => !cut || a.floor === floor)
                       .map((a) => (
