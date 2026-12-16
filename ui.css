@@ -122,12 +122,6 @@ nav b,
 .spacer {
   flex: 1;
 }
-.clock {
-  font-size: 15px;
-}
-.clock small {
-  font-size: 11px;
-}
 .role,
 .wide,
 select,
@@ -560,9 +554,6 @@ input[type="range"] {
   }
   nav button {
     padding: 0 9px;
-  }
-  .clock {
-    display: none;
   }
   .legend {
     gap: 8px;

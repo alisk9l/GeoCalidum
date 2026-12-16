@@ -225,7 +225,6 @@ gl_FragColor=vec4(col,1.);
 function tubing(s) {
   let root = new T.Group(),
     dots = [],
-    pick = [],
     materials = new Map(),
     parts = new Map();
   function material(color) {
@@ -258,7 +257,7 @@ function tubing(s) {
   let path = route(s.pipes, s.sel);
   for (let pipe of s.pipes) {
     let alert = pipe.id === s.fault,
-      active = pipe.id === s.line || path.includes(pipe.id) || alert;
+      active = path.includes(pipe.id) || alert;
     if (!s.show && !active) continue;
     let { p, z, d } = pipe,
       base = s.pipes.find((a) => a.id === pipe.parent);
@@ -290,9 +289,7 @@ function tubing(s) {
           q = new V(end[0] - prev[0], end[1] - prev[1], 0).normalize();
         let rb =
           (base.d / 2000 + 0.15) *
-          (path.includes(base.id) || base.id === s.line || base.id === s.fault
-            ? 1.65
-            : 1.15);
+          (path.includes(base.id) || base.id === s.fault ? 1.65 : 1.15);
         let joint = new V(end[0], end[1], base.z).addScaledVector(
           new V(-q.y, q.x, 0),
           sign * (rb + 0.18),
@@ -337,9 +334,8 @@ function tubing(s) {
         ),
         material(tint),
       );
-      tube.userData.id = pipe.id;
+
       root.add(tube);
-      pick.push(tube);
       for (let i = 1; i < length; i += 7) {
         let a = curve.getPointAt(i / length),
           b = curve.getTangentAt(i / length);
@@ -377,7 +373,6 @@ function tubing(s) {
   root.add(markers);
   return {
     root,
-    pick,
     run(t) {
       dots.forEach(({ curve, sign, r, length, j }, i) => {
         let a = ((t * 0.004 + j) % length) / length;
@@ -538,13 +533,9 @@ export function atlas(container, labels, choose) {
     let a = new V(x, y, -1).unproject(camera),
       b = new V(x, y, 1).unproject(camera);
     ray.set(a, b.sub(a).normalize());
-    let pipe = ray.intersectObjects(pipes.pick)[0]?.object.userData.id;
     let hit = ray.intersectObject(cityMesh.mesh, false)[0],
       h = hit && cityMesh.obj[hit.faceIndex];
-    choose(h?.a ? h.id : null, pipe, [
-      (e.lngLat.lng - 124.707) * 61300,
-      (56.658 - e.lngLat.lat) * 111320,
-    ]);
+    choose(h?.a ? h.id : null);
   });
   return {
     map,
@@ -569,14 +560,7 @@ export function atlas(container, labels, choose) {
       }
       s = next;
       cityMesh.paint(s);
-      let key = JSON.stringify([
-        s.pipes,
-        s.show,
-        s.under,
-        s.sel,
-        s.line,
-        s.fault,
-      ]);
+      let key = JSON.stringify([s.pipes, s.show, s.under, s.sel, s.fault]);
       if (key !== last) {
         last = key;
         if (pipes) {

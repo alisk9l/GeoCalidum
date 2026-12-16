@@ -188,9 +188,6 @@ function App() {
     [cut, C] = use(false),
     [msg, M] = use(""),
     [draft, B] = use<any>(null),
-    [line, P] = use(0),
-    [point, J] = use(-1),
-    [ed, Ed] = use(0),
     [sensor, G] = use(""),
     [text, Y] = use(""),
     [open, V] = use(innerWidth > 750),
@@ -206,10 +203,9 @@ function App() {
     depth = drop(sim, now),
     homes = monitor(db, now, !!entr),
     h = homes.find((a) => a.id === sel),
-    p = pipes.find((a) => a.id === line),
     s = db.sensors.find((s) => s.id === sensor),
     issue = sim && depth >= 0.9 && !sim.fix,
-    admin = tab === "Редактор",
+    admin = tab === "Датчики",
     bad = db.sensors.filter((a) => a.off),
     temps = homes.map((a) => a.t).filter(Number.isFinite),
     cold = homes.filter((h) => h.band === 4),
@@ -305,7 +301,6 @@ function App() {
       show,
       under,
       pipes,
-      line: admin ? line : 0,
       fault: issue ? common : 0,
     });
   }, [
@@ -318,7 +313,6 @@ function App() {
     show,
     under,
     draft,
-    line,
     entr,
     labels,
     tab,
@@ -328,16 +322,14 @@ function App() {
     if (
       admin &&
       draft &&
-      t !== "Редактор" &&
+      t !== "Датчики" &&
       undo.length &&
       !confirm("Отменить несохранённые изменения?")
     )
       return false;
-    if (t !== "Редактор") {
+    if (t !== "Датчики") {
       B(null);
       Z([]);
-      J(-1);
-      P(0);
     }
     setLevel(-1);
     T(t);
@@ -359,43 +351,17 @@ function App() {
     Z((a) => [...a.slice(-24), db]);
     B({ ...db, [kind]: data });
   }
-  function pipeChange(ch) {
-    patch(
-      "pipes",
-      pipes.map((x) => (x === p ? { ...x, ...ch } : x)),
-    );
-  }
   function sensorChange(ch) {
     patch(
       "sensors",
       db.sensors.map((x) => (x === s ? { ...x, ...ch } : x)),
     );
   }
-  function choosePipe(id) {
-    P(id);
-    J(-1);
-    Ed(0);
-  }
-  handler.current = (id, pid, xy) => {
+  handler.current = (id) => {
     if (admin) {
-      if (!ed && p && point > 0 && point < p.p.length - 1) {
-        let arr = p.p.slice();
-        arr[point] = xy.map((n) => +n.toFixed(1));
-        pipeChange({ p: arr });
-        J(-1);
-        V(true);
-        return;
-      }
-      if (!ed && pid) {
-        choosePipe(pid);
-        V(true);
-        return;
-      }
       if (id) {
-        if (ed) {
-          G(db.sensors.find((a) => a.home === id)?.id || "");
-          A(id);
-        } else choosePipe(pipes.find((v) => v.house === id)?.id);
+        G(db.sensors.find((a) => a.home === id)?.id || "");
+        A(id);
         V(true);
       }
       return;
@@ -408,14 +374,11 @@ function App() {
       M("Дождитесь завершения ремонта");
       return;
     }
-    panel("Редактор");
+    panel("Датчики");
     B(state);
     Z([]);
-    W(true);
-    U(true);
     let a = h || homes[21];
     A(a.id);
-    choosePipe(pipes.find((v) => v.house === a.id).id);
     G(a.sensors[0]?.id || "");
     view.current.go(a, 18.6);
   }
@@ -565,9 +528,6 @@ function App() {
           ))}
         </nav>
         <div className="spacer" />
-        <div className="clock">
-          {clock(now)} <small>ЯКТ</small>
-        </div>
         <button
           className="icon bell"
           aria-label={"Оповещения, непрочитанных " + unread.length}
@@ -628,23 +588,6 @@ function App() {
               <span key={x} data-x={x} data-y={55} data-z={0}>
                 пр-т Дружбы Народов
               </span>
-            ))}
-          {admin &&
-            p &&
-            !ed &&
-            p.p.map(([x, y], i) => (
-              <button
-                key={i}
-                data-x={x}
-                data-y={y}
-                data-z={p.z}
-                onClick={() => {
-                  if (i > 0 && i < p.p.length - 1) J(i);
-                  else M("Узел закреплён. Добавьте изгиб между узлами.");
-                }}
-              >
-                {i + 1}
-              </button>
             ))}
         </div>
         {!open && (
@@ -843,7 +786,7 @@ function App() {
                         {!active && (
                           <button className="wide" onClick={editor}>
                             <PencilRuler />
-                            Редактор сети
+                            Редактор датчиков
                           </button>
                         )}
                         {!active && (
@@ -954,7 +897,7 @@ function App() {
                 </button>
                 {op && (
                   <button className="wide" onClick={editor}>
-                    Редактировать сеть
+                    Редактировать датчики
                   </button>
                 )}
               </>
@@ -1107,227 +1050,118 @@ function App() {
             )}
             {admin && op && (
               <>
-                <Tabs
-                  list={["Трубы", "Датчики"]}
-                  value={ed}
-                  set={(i) => {
-                    Ed(i);
-                    J(-1);
+                <p>Выберите дом для обслуживания</p>
+                <select
+                  aria-label="Дом"
+                  value={sel}
+                  onChange={(e) => {
+                    let id = +e.target.value;
+                    A(id);
+                    G(db.sensors.find((a) => a.home === id)?.id || "");
+                    view.current.go(house(id), 18.6);
                   }}
-                />
-                {!ed && p && (
+                >
+                  {options}
+                </select>
+                <select
+                  aria-label="Датчик"
+                  value={sensor}
+                  onChange={(e) => G(e.target.value)}
+                >
+                  <option value="">Выберите датчик</option>
+                  {h.sensors.map((a, i) => (
+                    <option key={a.id} value={a.id}>
+                      №{i + 1} · {a.floor} эт. · {a.e ? "Подъезд" : "Квартира"}{" "}
+                      · {fmt(a.v)}
+                    </option>
+                  ))}
+                </select>
+                {s && (
                   <>
-                    <p>Выберите трубу или дом на карте.</p>
-                    <select
-                      aria-label="Участок сети"
-                      value={p.id}
-                      onChange={(e) => {
-                        let id = +e.target.value;
-                        choosePipe(id);
-                        let [x, y] = pipes.find((a) => a.id === id).p.at(-1);
-                        view.current.go({ x, y }, 19);
-                      }}
-                    >
-                      {pipes.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          №{a.id} ·{" "}
-                          {a.house
-                            ? addr(house(a.house).n)
-                            : a.d === 500
-                              ? "Магистраль"
-                              : "Ответвление"}
-                        </option>
-                      ))}
-                    </select>
                     <label>
-                      Диаметр, мм
+                      Переместить в дом
                       <select
-                        value={p.d}
-                        onChange={(e) => pipeChange({ d: +e.target.value })}
+                        value={s.home}
+                        onChange={(e) => {
+                          let home = +e.target.value;
+                          sensorChange({ home, floor: 1 });
+                          A(home);
+                          view.current.go(house(home));
+                        }}
                       >
-                        {[100, 150, 200, 250, 300, 400, 500, 600].map((n) => (
-                          <option key={n}>{n}</option>
+                        {options}
+                      </select>
+                    </label>
+                    <label>
+                      Этаж
+                      <select
+                        value={s.floor}
+                        onChange={(e) =>
+                          sensorChange({ floor: +e.target.value })
+                        }
+                      >
+                        {Array.from({ length: h.l }, (_, i) => (
+                          <option key={i}>{i + 1}</option>
                         ))}
                       </select>
                     </label>
                     <Tabs
-                      list={["Под землёй", "Над землёй"]}
-                      value={+(p.z > 0)}
-                      set={(i) => pipeChange({ z: i ? 2.4 : -2 })}
+                      list={["Квартира", "Подъезд"]}
+                      value={+s.e}
+                      set={(i) => sensorChange({ e: !!i })}
                     />
                     <label>
-                      {p.z > 0 ? "Высота" : "Глубина"} ·{" "}
-                      {Math.abs(p.z).toFixed(1)} м
+                      Температура · {fmt(s.temp)}C
                       <input
                         type="range"
-                        min="1"
-                        max="6"
+                        min="5"
+                        max="35"
                         step=".1"
-                        value={Math.abs(p.z)}
+                        value={s.temp}
                         onChange={(e) =>
-                          pipeChange({ z: +e.target.value * Math.sign(p.z) })
+                          sensorChange({ temp: +e.target.value })
                         }
                       />
                     </label>
-                    <h3>Маршрут</h3>
-                    <small>Концы закреплены за узлами сети</small>
-                    {p.p.slice(1, -1).map((a, i) => (
-                      <div key={i} className="row">
-                        <button onClick={() => J(i + 1)}>
-                          {point === i + 1
-                            ? "Нажмите точку на карте"
-                            : "Переместить точку " + (i + 2)}
-                        </button>
-                        <Icon
-                          I={Trash2}
-                          title="Удалить точку"
-                          click={() => {
-                            pipeChange({
-                              p: p.p.filter((_, j) => j !== i + 1),
-                            });
-                            J(-1);
-                          }}
-                        />
-                      </div>
-                    ))}
-                    <button
-                      className="wide"
-                      onClick={() => {
-                        let path = p.p.slice(),
-                          v = path.at(-1),
-                          u = path.at(-2);
-                        path.splice(
-                          -1,
-                          0,
-                          u.map((n, i) => (n + v[i]) / 2),
-                        );
-                        pipeChange({ p: path });
-                        J(path.length - 2);
-                        if (innerWidth < 750) V(false);
-                      }}
-                    >
-                      <Plus />
-                      Добавить изгиб
-                    </button>
-                    {point >= 0 && <p>Укажите новое положение на карте</p>}
-                  </>
-                )}
-                {!!ed && (
-                  <>
-                    <p>Выберите дом для обслуживания</p>
-                    <select
-                      aria-label="Дом"
-                      value={sel}
-                      onChange={(e) => {
-                        let id = +e.target.value;
-                        A(id);
-                        G(db.sensors.find((a) => a.home === id)?.id || "");
-                        view.current.go(house(id), 18.6);
-                      }}
-                    >
-                      {options}
-                    </select>
-                    <select
-                      aria-label="Датчик"
-                      value={sensor}
-                      onChange={(e) => G(e.target.value)}
-                    >
-                      <option value="">Выберите датчик</option>
-                      {h.sensors.map((a, i) => (
-                        <option key={a.id} value={a.id}>
-                          №{i + 1} · {a.floor} эт. ·{" "}
-                          {a.e ? "Подъезд" : "Квартира"} · {fmt(a.v)}
-                        </option>
-                      ))}
-                    </select>
-                    {s && (
-                      <>
-                        <label>
-                          Переместить в дом
-                          <select
-                            value={s.home}
-                            onChange={(e) => {
-                              let home = +e.target.value;
-                              sensorChange({ home, floor: 1 });
-                              A(home);
-                              view.current.go(house(home));
-                            }}
-                          >
-                            {options}
-                          </select>
-                        </label>
-                        <label>
-                          Этаж
-                          <select
-                            value={s.floor}
-                            onChange={(e) =>
-                              sensorChange({ floor: +e.target.value })
-                            }
-                          >
-                            {Array.from({ length: h.l }, (_, i) => (
-                              <option key={i}>{i + 1}</option>
-                            ))}
-                          </select>
-                        </label>
-                        <Tabs
-                          list={["Квартира", "Подъезд"]}
-                          value={+s.e}
-                          set={(i) => sensorChange({ e: !!i })}
-                        />
-                        <label>
-                          Температура · {fmt(s.temp)}C
-                          <input
-                            type="range"
-                            min="5"
-                            max="35"
-                            step=".1"
-                            value={s.temp}
-                            onChange={(e) =>
-                              sensorChange({ temp: +e.target.value })
-                            }
-                          />
-                        </label>
-                        {toggle(Radio, "Связь", !s.off, (v) =>
-                          sensorChange({ off: !v }),
-                        )}
-                        <button
-                          className="wide"
-                          onClick={() => {
-                            patch(
-                              "sensors",
-                              db.sensors.filter((v) => v !== s),
-                            );
-                            G("");
-                          }}
-                        >
-                          <Trash2 />
-                          Удалить датчик
-                        </button>
-                      </>
+                    {toggle(Radio, "Связь", !s.off, (v) =>
+                      sensorChange({ off: !v }),
                     )}
                     <button
                       className="wide"
                       onClick={() => {
-                        let id = String(Date.now());
-                        patch("sensors", [
-                          ...db.sensors,
-                          {
-                            home: sel,
-                            id,
-                            e: false,
-                            temp: 22,
-                            floor: 1,
-                            off: false,
-                          },
-                        ]);
-                        G(id);
+                        patch(
+                          "sensors",
+                          db.sensors.filter((v) => v !== s),
+                        );
+                        G("");
                       }}
                     >
-                      <Plus />
-                      Добавить датчик
+                      <Trash2 />
+                      Удалить датчик
                     </button>
                   </>
                 )}
+                <button
+                  className="wide"
+                  onClick={() => {
+                    let id = String(Date.now());
+                    patch("sensors", [
+                      ...db.sensors,
+                      {
+                        home: sel,
+                        id,
+                        e: false,
+                        temp: 22,
+                        floor: 1,
+                        off: false,
+                      },
+                    ]);
+                    G(id);
+                  }}
+                >
+                  <Plus />
+                  Добавить датчик
+                </button>
                 <div className="row">
                   <button
                     disabled={!undo.length}
@@ -1335,7 +1169,6 @@ function App() {
                     onClick={() => {
                       B(undo.at(-1));
                       Z(undo.slice(0, -1));
-                      J(-1);
                       G("");
                     }}
                   >
@@ -1347,14 +1180,13 @@ function App() {
                     onClick={async () => {
                       if (
                         await commit(
-                          () => ({ pipes, sensors: db.sensors }),
+                          () => ({ sensors: db.sensors }),
                           "Изменения сохранены",
                         )
                       ) {
                         B(null);
                         Z([]);
                         T("Карта");
-                        P(0);
                         A(0);
                       }
                     }}
