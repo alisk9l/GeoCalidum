@@ -1,3 +1,4 @@
+import logo from "./logo.png";
 import React, { useEffect, useRef, useState as use } from "react";
 import { createRoot } from "react-dom/client";
 import { get, update } from "idb-keyval";
@@ -493,18 +494,7 @@ function App() {
             if (panel("Карта")) view.current.reset();
           }}
         >
-          <svg width="37" height="40" viewBox="0 0 40 42">
-            <path
-              fill="#ff703b"
-              d="M20 1C19 10 5 15 5 25a15 15 0 0030 0C35 16 28 9 20 1Z"
-            />
-            <path
-              d="M13 30v-6m7 6V16m7 14V20"
-              stroke="#121a28"
-              strokeWidth="4"
-              strokeLinecap="round"
-            />
-          </svg>
+          <img src={logo} alt="" width="46" height="48" />
           GeoCalidum
         </button>
         <nav>
@@ -624,7 +614,6 @@ function App() {
                     ? "Карточка дома"
                     : tab}
               </h2>
-              {tab === "Карта" && <small className="demo">Демо</small>}
               <div className="spacer" />
               <Icon I={ChevronLeft} title="Свернуть" click={() => V(false)} />
             </div>
@@ -697,7 +686,7 @@ function App() {
                       </button>
                     ))}
                     {!found.length && (
-                      <p>Адрес вне демозоны. Попробуйте «Ленина».</p>
+                      <p>Адрес вне зоны мониторинга. Попробуйте «Ленина».</p>
                     )}
                   </div>
                 ) : (
@@ -989,7 +978,7 @@ function App() {
             )}
             {tab === "Аналитика" && (
               <>
-                <p>Демозона · {homes.length} домов Нерюнгри</p>
+                <p>Зона мониторинга · {homes.length} домов Нерюнгри</p>
                 <Tabs list={["Квартиры", "Подъезды"]} value={entr} set={E} />
                 {names.map((n, i) => (
                   <div className="row item" key={i}>
@@ -1230,7 +1219,8 @@ function App() {
                   клетки 14–20 °C, оптимально 16–18 °C.
                 </p>
                 <p>
-                  Хранилище общее для вкладок одного браузера. Обе роли доступны без входа в аккаунт.
+                  Хранилище общее для вкладок одного браузера. Обе роли доступны
+                  без входа в аккаунт.
                 </p>
                 <a href="?resident" target="_blank">
                   Открыть вкладку жителя
@@ -1324,7 +1314,7 @@ function App() {
           ))}
         </div>
         <div className="credit">
-          Демо · Сеть и датчики условные ·{" "}
+          Сеть и датчики условные ·{" "}
           <a href="https://www.openstreetmap.org/copyright" target="_blank">
             © OpenStreetMap
           </a>

@@ -90,9 +90,13 @@ header {
   gap: 7px;
   margin-right: 3vw;
 }
-.logo svg {
-  width: 36px;
-  height: 40px;
+.logo img {
+  width: 46px;
+  height: 48px;
+  object-fit: contain;
+  background: white;
+  border-radius: 10px;
+  flex: none;
 }
 nav,
 nav button {
@@ -111,8 +115,7 @@ nav button.active {
   border-color: var(--heat);
   color: var(--heat);
 }
-nav b,
-.demo {
+nav b {
   font-size: 11px;
   padding: 3px 8px;
   border-radius: 6px;
@@ -595,8 +598,11 @@ input[type="range"] {
     font-size: 18px;
     gap: 0;
   }
-  .logo svg {
-    width: 30px;
+  .logo img {
+    width: 35px;
+    height: 37px;
+    border-radius: 8px;
+    margin-right: 6px;
   }
   nav {
     position: absolute;
@@ -695,8 +701,7 @@ input[type="range"] {
   height: 26px;
 }
 .stats small,
-.live,
-.demo {
+.live {
   font-size: 12px;
 }
 .stats button,

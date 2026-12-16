@@ -3,7 +3,7 @@ const fs = require("fs"),
 const files = es.buildSync({
   entryPoints: ["app.tsx"],
   bundle: true,
-  loader: { ".woff2": "dataurl" },
+  loader: { ".png": "dataurl", ".woff2": "dataurl" },
   write: false,
   outdir: "dist",
   minify: true,
@@ -11,7 +11,9 @@ const files = es.buildSync({
   legalComments: "inline",
 }).outputFiles;
 let html =
-  '<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GeoCalidum · Нерюнгри</title><style>' +
+  '<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:image/png;base64,' +
+  fs.readFileSync("logo.png", "base64") +
+  '"><title>GeoCalidum · Нерюнгри</title><style>' +
   files.find((f) => f.path.endsWith("css")).text +
   '</style><body><div id="app"></div><script>' +
   files
@@ -37,4 +39,3 @@ let notices = [
   .join("\n");
 html += "\n<!-- " + notices.replaceAll("--", "—") + " -->";
 fs.writeFileSync(process.argv[2] || "index.html", html);
-
